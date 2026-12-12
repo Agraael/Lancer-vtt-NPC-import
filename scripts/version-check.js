@@ -1,5 +1,8 @@
 /*global game, console, fetch, Dialog, foundry, window */
 
+import { NpciDialog } from "./npci-dialog.js";
+import { renderNpciTemplate } from "./npci-templates.js";
+
 export async function checkModuleUpdate(moduleId)
 {
     if (!game.user.isGM)
@@ -74,7 +77,7 @@ export async function checkModuleUpdate(moduleId)
             const lastNotified = game.settings.get(moduleId, 'lastNotifiedVersion');
             if (lastNotified !== remoteVersion)
             {
-                showUpdateDialog(module, remoteVersion, releaseNotes);
+                await showUpdateDialog(module, remoteVersion, releaseNotes);
             }
         }
     }
@@ -84,36 +87,12 @@ export async function checkModuleUpdate(moduleId)
     }
 }
 
-function showUpdateDialog(module, newVersion, releaseNotes = "")
+async function showUpdateDialog(module, newVersion, releaseNotes = "")
 {
-    let notesHtml = "";
-    if (releaseNotes)
-    {
-        const converter = new window.showdown.Converter();
-        const htmlNotes = converter.makeHtml(releaseNotes);
-        notesHtml = `
-            <div class="lancer-action-buttons" style="margin: 10px 0 5px 0;">
-                <span class="lancer-section-title">RELEASE NOTES</span>
-            </div>
-            <div class="form-group lancer-item-details" style="max-height: 250px; overflow-y: auto; padding: 10px; border: 2px solid var(--la-edge); border-radius: 4px; background: rgba(0,0,0,0.05);">
-                ${htmlNotes}
-            </div>
-        `;
-    }
+    const notes = releaseNotes ? new window.showdown.Converter().makeHtml(releaseNotes) : "";
+    const dialogContent = await renderNpciTemplate("version-check.html", { title: module.title, newVersion, version: module.version, notes });
 
-    const dialogContent = `
-        <div class="lancer-dialog-header">
-            <h2 class="lancer-dialog-title">Update Available</h2>
-            <p class="lancer-dialog-subtitle">${module.title}</p>
-        </div>
-        <div class="form-group" style="padding: 10px;">
-            <p>A new version of <b>${module.title}</b> is available: <span class="lancer-text-red">v${newVersion}</span> (Current: v${module.version})</p>
-            <p>You can update it via the Foundry VTT Module Manager.</p>
-        </div>
-        ${notesHtml}
-    `;
-
-    new Dialog({
+    new NpciDialog({
         title: `${module.title} Update`,
         content: dialogContent,
         buttons: {

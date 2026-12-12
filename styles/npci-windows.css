@@ -1,0 +1,403 @@
+@layer variables.base {
+    body.game .application:where(.npci-v3-editor) {
+        --color-text-light-highlight: #f0f0e0;
+        --color-text-light-heading: #c9c7b8;
+        --color-text-light-primary: #b5b3a4;
+        --color-text-dark-primary: #191813;
+        --color-text-dark-secondary: #4b4a44;
+        --color-text-dark-header: #23221d;
+        --color-text-dark-inactive: #7a7971;
+        --color-text-hyperlink: #ff6400;
+        --color-text-selection: #f7f3e8;
+        --color-text-selection-bg: #777;
+        --color-text-primary: var(--color-text-dark-primary);
+        --color-text-emphatic: var(--color-text-dark-primary);
+        --color-text-light-0: #fff;
+        --color-text-light-1: #eee;
+        --color-text-light-2: #ddd;
+        --color-text-light-3: #ccc;
+        --color-text-light-4: #bbb;
+        --color-text-light-5: #aaa;
+        --color-text-light-6: #999;
+        --color-text-light-7: #888;
+        --color-text-dark-1: #111;
+        --color-text-dark-2: #222;
+        --color-text-dark-3: #444;
+        --color-text-dark-4: #555;
+        --color-text-dark-5: #666;
+        --color-text-dark-6: #777;
+        --color-border-light-1: #ddd;
+        --color-border-light-2: #999;
+        --color-border-dark-1: #111;
+        --color-border-dark-2: #222;
+        --color-border-dark-3: #333;
+        --color-border-dark-4: #444;
+        --color-border-dark-5: #666;
+        --color-shadow-primary: #ff0000;
+        --color-shadow-highlight: #ff6400;
+        --color-shadow-dark: #000;
+        --color-underline-inactive: #7a7971;
+        --color-underline-active: #44191A;
+        --color-underline-header: #782e22;
+        --color-border-light-highlight: #f0f0e0;
+        --color-border-light-primary: #b5b3a4;
+        --color-border-light-secondary: #c9c7b8;
+        --color-border-light-tertiary: #7a7971;
+        --color-border-dark: #000;
+        --color-border-dark-primary: #191813;
+        --color-border-dark-secondary: #23221d;
+        --color-border-dark-tertiary: #4b4a44;
+        --color-border-highlight: #ff6400;
+        --color-border-highlight-alt: #ff0000;
+        --color-bg-btn-minor-inactive: #c9c7b8;
+        --color-bg-btn-minor-active: #b5b3a4;
+        --color-select-option-bg: #dad8cc;
+        --color-checkbox-checked: #666;
+        --color-ownership-none: #5500ff;
+        --color-ownership-observer: #7a7971;
+        --color-ownership-owner: #b5b3a4;
+        --sidebar-width: 300px;
+        --sidebar-header-height: 32px;
+        --sidebar-item-height: 48px;
+        --hotbar-width: 578px;
+        --macro-size: 50px;
+        --color-blind-bg: #f5eaf5;
+        --color-blind-border: #6b476b;
+        --color-emote-bg: #f3edde;
+        --color-emote-border: #887c5d;
+        --color-whisper-bg: #e8e8ef;
+        --color-whisper-border: #545469;
+        --color-scrollbar: #782e22;
+        --color-scrollbar-track: transparent;
+        --form-field-height: 26px;
+        --font-primary: "Signika", sans-serif;
+        --line-height-12: 0.75rem;
+        --line-height-16: 1rem;
+        --line-height-20: 1.25rem;
+        --line-height-30: 1.875rem;
+        --background-parchment: url("../../../ui/parchment.jpg") repeat;
+    }
+}
+@layer applications {
+    .application:where(.npci-v3-editor) {
+        max-height: 100%;
+        max-width: 100%;
+        display: flex;
+        flex-flow: column;
+        justify-content: flex-start;
+        background: var(--background);
+        box-shadow: black 0px 0px 20px;
+        backdrop-filter: blur(4px);
+        border-radius: 8px;
+        z-index: var(--z-index-app);
+        transform-origin: left top;
+    }
+    .application:where(.npci-v3-editor) {
+        --headerHeight: 30px;
+        --paddingX: 1.5rem;
+        --paddingY: 1rem;
+        position: fixed;
+        z-index: var(--z-index-window);
+        border: 2px solid var(--color-border);
+    }
+    .application:where(.npci-v3-editor) .window-header {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 0.5rem;
+        flex: 0 0 calc(var(--headerHeight) + 0.5rem);
+        overflow: hidden;
+        padding: 0px 1rem;
+        border-bottom: 2px groove var(--color-cool-4);
+        cursor: var(--cursor-pointer);
+    }
+    .application:where(.npci-v3-editor) .window-content {
+        display: flex;
+        flex-flow: column;
+        justify-content: flex-start;
+        padding: var(--paddingY) var(--paddingX);
+        overflow: hidden auto;
+    }
+    .application:where(.npci-v3-editor) {
+        backdrop-filter: none;
+    }
+}
+@layer compatibility.base {
+    body.game .application:where(.npci-v3-editor) :where(.window-content) h4 {
+        margin: 0px 0px 0.5rem;
+        padding: 0px;
+        font-weight: normal;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) a {
+        cursor: var(--cursor-pointer);
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="text"] {
+        width: calc(100% - 2px);
+        min-width: 20px;
+        height: var(--form-field-height);
+        background: rgba(0, 0, 0, 0.05);
+        padding: 1px 3px;
+        margin: 0px;
+        color: var(--color-text-dark-primary);
+        font-family: inherit;
+        font-size: inherit;
+        text-align: inherit;
+        line-height: inherit;
+        border: 1px solid var(--color-border-light-tertiary);
+        border-radius: 3px;
+        user-select: text;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="checkbox"] {
+        flex: 0 0 20px;
+        width: 20px;
+        height: 20px;
+        margin: 3px 5px;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="radio"] {
+        position: relative;
+        top: 2px;
+        margin: 0px 0px 0px 5px;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="radio"]:checked {
+        accent-color: var(--color-checkbox-checked);
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) select {
+        height: calc(var(--form-field-height) + 1px);
+        background: rgba(0, 0, 0, 0.05);
+        border: 1px solid var(--color-border-light-tertiary);
+        border-radius: 3px;
+        padding: 0px 3px;
+        text-overflow: ellipsis;
+        font-family: inherit;
+        font-size: inherit;
+        color: inherit;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) option,
+    body.game .application:where(.npci-v3-editor) :where(.window-content) optgroup {
+        font-family: inherit;
+        background: var(--color-select-option-bg);
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) button {
+        width: 100%;
+        margin: 0px 1px;
+        background: rgba(255, 255, 240, 0.8);
+        border: 1px solid var(--color-border-light-primary);
+        border-radius: 3px;
+        font-size: var(--font-size-14);
+        line-height: 28px;
+        font-family: var(--font-primary);
+        cursor: var(--cursor-pointer);
+        color: revert;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) button > i {
+        margin-right: 3px;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) button > * {
+        cursor: inherit;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) form button {
+        background: rgba(0, 0, 0, 0.1);
+        border: 2px groove var(--color-border-light-highlight);
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input::placeholder {
+        color: var(--color-text-dark-secondary);
+        opacity: 1;
+    }
+    body.game .application:where(.npci-v3-editor) {
+        line-height: normal;
+        background: url("../../../ui/denim075.png") repeat;
+        border-radius: 5px;
+        color: var(--color-text-light-highlight);
+        font-size: var(--font-size-14);
+        backdrop-filter: unset;
+    }
+    body.game .application.application:where(.npci-v3-editor) {
+        border: unset;
+        color-scheme: var(--color-scheme);
+    }
+    body.game .application.application:where(.npci-v3-editor) > * {
+        flex: 1 1 0%;
+    }
+    body.game .application.application:where(.npci-v3-editor) .window-header {
+        flex: 0 0 30px;
+        padding: 0px 8px;
+        gap: 0px;
+    }
+    body.game .application.application:where(.npci-v3-editor) .window-content {
+        background: url("../../../ui/parchment.jpg") repeat;
+        padding: 8px;
+        color: var(--color-text-dark-primary);
+    }
+    body.game .application.application:where(.npci-v3-editor) .window-content > * {
+        flex: 1 1 0%;
+    }
+    body.game .application.application:where(.npci-v3-editor) :where(.window-content) .flexrow {
+        align-items: initial;
+    }
+    body.game .application.application:where(.npci-v3-editor) .flexrow.window-header {
+        align-items: center;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) h4 {
+        font-family: var(--font-primary);
+        font-weight: normal;
+        line-height: unset;
+        color: inherit;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) h4 {
+        font-size: revert;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) button {
+        display: unset;
+        height: unset;
+        min-height: unset;
+        padding: revert;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="checkbox"],
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="radio"] {
+        appearance: revert;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="checkbox"]::before,
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="checkbox"]::after,
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="radio"]::before,
+    body.game .application:where(.npci-v3-editor) :where(.window-content) input[type="radio"]::after {
+        content: unset;
+    }
+    body.game .application:where(.npci-v3-editor) :where(.window-content) select {
+        width: auto;
+    }
+}
+@layer system.lancer.overrides {
+    .application:where(.npci-v3-editor) header.window-header {
+        color: rgb(255, 255, 255);
+    }
+}
+@layer modules {
+    body.crlngn-ui.game .application:where(.npci-v3-editor) {
+        --color-border-highlight-alt: rgba(68,147,173,.9);
+        --color-border-highlight: rgba(68,147,173,1);
+        --color-shadow-highlight: rgba(90,120,150,.5);
+        --color-border-light-primary: rgba(90,120,150,.5);
+        --color-border-light-highlight: rgba(68,147,173,1);
+        --color-underline-header: rgba(68,147,173,1);
+        --color-underline-active: rgba(68,147,173,1);
+        --color-text-hyperlink: rgb(87,172,201);
+        --color-highlights: rgb(68,147,173);
+        --color-highlights-15: rgba(68,147,173,.15);
+        --color-highlights-25: rgba(68,147,173,.25);
+        --color-highlights-50: rgba(68,147,173,.5);
+        --color-highlights-75: rgba(68,147,173,.75);
+        --color-highlights-90: rgba(68,147,173,.9);
+        --color-scrollbar: var(--color-highlights-75);
+        --color-scrollbar-track: transparent;
+        --color-scrollbar-border: var(--color-highlights-75);
+        --color-shadow-primary: var(--color-highlights-50);
+        --toggle-active-bg-color: var(--color-highlights-50);
+        --toggle-active-border-color: var(--color-highlights-75);
+        --control-active-border-color: var(--color-highlights);
+        --color-text-accent: var(--color-highlights);
+        --color-fieldset-border: var(--color-cool-4);
+        --color-ownership-none: var(--color-secondary);
+        --color-ownership-observer: #7a7971;
+        --color-ownership-owner: #b5b3a4;
+        --color-warm-1: rgb(122,182,196);
+        --color-warm-2: rgb(78,139,158);
+        --color-warm-3: rgb(60,120,146);
+    }
+    body.crlngn-ui .application:where(.npci-v3-editor):not(.default.sheet):not(.pokerole) :where(.window-content) form button {
+        background-color: var(--crlngn-button-bg);
+        border: 1px solid transparent;
+        color: var(--color-text-primary);
+        margin: 2px 0px;
+    }
+}
+.application.npci-v3-editor:not(#\#) {
+    --background-parchment: url("../../../ui/parchment.jpg") repeat;
+    --color-bg-btn-minor-active: #b5b3a4;
+    --color-bg-btn-minor-inactive: #c9c7b8;
+    --color-blind-bg: #f5eaf5;
+    --color-blind-border: #6b476b;
+    --color-border-dark: #000;
+    --color-border-dark-1: #111;
+    --color-border-dark-2: #222;
+    --color-border-dark-3: #333;
+    --color-border-dark-4: #444;
+    --color-border-dark-5: #666;
+    --color-border-dark-primary: #191813;
+    --color-border-dark-secondary: #23221d;
+    --color-border-dark-tertiary: #4b4a44;
+    --color-border-highlight: rgba(68,147,173,1);
+    --color-border-highlight-alt: rgba(68,147,173,.9);
+    --color-border-light-1: #ddd;
+    --color-border-light-2: #999;
+    --color-border-light-highlight: rgba(68,147,173,1);
+    --color-border-light-primary: rgba(90,120,150,.5);
+    --color-border-light-secondary: #c9c7b8;
+    --color-border-light-tertiary: #7a7971;
+    --color-checkbox-checked: #666;
+    --color-emote-bg: #f3edde;
+    --color-emote-border: #887c5d;
+    --color-form-hint: #8e8e9e;
+    --color-form-hint-hover: #bbbbca;
+    --color-form-label: #bbbbca;
+    --color-form-label-hover: #e6e6ef;
+    --color-highlights: rgb(68,147,173);
+    --color-highlights-15: rgba(68,147,173,.15);
+    --color-highlights-25: rgba(68,147,173,.25);
+    --color-highlights-50: rgba(68,147,173,.5);
+    --color-highlights-75: rgba(68,147,173,.75);
+    --color-highlights-90: rgba(68,147,173,.9);
+    --color-scrollbar: rgba(68,147,173,.75);
+    --color-scrollbar-border: rgba(68,147,173,.75);
+    --color-select-option-bg: #dad8cc;
+    --color-shadow-dark: #000;
+    --color-shadow-highlight: rgba(90,120,150,.5);
+    --color-shadow-primary: rgba(68,147,173,.5);
+    --color-tabs-border: #8e8e9e;
+    --color-text-accent: rgb(68,147,173);
+    --color-text-dark-1: #111;
+    --color-text-dark-2: #222;
+    --color-text-dark-3: #444;
+    --color-text-dark-4: #555;
+    --color-text-dark-5: #666;
+    --color-text-dark-6: #777;
+    --color-text-dark-header: #23221d;
+    --color-text-dark-inactive: #7a7971;
+    --color-text-dark-primary: #191813;
+    --color-text-dark-secondary: #4b4a44;
+    --color-text-hyperlink: rgb(87,172,201);
+    --color-text-light-0: #fff;
+    --color-text-light-1: #eee;
+    --color-text-light-2: #ddd;
+    --color-text-light-3: #ccc;
+    --color-text-light-4: #bbb;
+    --color-text-light-5: #aaa;
+    --color-text-light-6: #999;
+    --color-text-light-7: #888;
+    --color-text-light-heading: #c9c7b8;
+    --color-text-light-highlight: #f0f0e0;
+    --color-text-light-primary: #b5b3a4;
+    --color-underline-active: rgba(68,147,173,1);
+    --color-underline-header: rgba(68,147,173,1);
+    --color-underline-inactive: #7a7971;
+    --color-warm-1: rgb(122,182,196);
+    --color-warm-2: rgb(78,139,158);
+    --color-warm-3: rgb(60,120,146);
+    --color-whisper-bg: #e8e8ef;
+    --color-whisper-border: #545469;
+    --control-active-border-color: rgb(68,147,173);
+    --font-primary: "Signika", sans-serif;
+    --form-field-height: 26px;
+    --headerHeight: 30px;
+    --hotbar-width: 578px;
+    --line-height-12: 0.75rem;
+    --line-height-16: 1rem;
+    --line-height-20: 1.25rem;
+    --line-height-30: 1.875rem;
+    --macro-size: 50px;
+    --paddingX: 1.5rem;
+    --paddingY: 1rem;
+    --sidebar-header-height: 32px;
+    --sidebar-item-height: 48px;
+    --toggle-active-bg-color: rgba(68,147,173,.5);
+    --toggle-active-border-color: rgba(68,147,173,.75);
+}

@@ -1,7 +1,8 @@
-import { MODULE_ID, escapeHtml } from "./utils.js";
+import { MODULE_ID } from "./utils.js";
+import { renderNpciTemplateSync } from "./npci-templates.js";
 import { BONUS_CATEGORIES, BONUS_INFO, bonusCategoryOf, bonusModeOf, WEAPON_TYPE_NAMES } from "./v3-bonus-ids.js";
 
-const FormApplicationBase = foundry.appv1?.api?.FormApplication ?? globalThis.FormApplication;
+const { ApplicationV2 } = foundry.applications.api;
 
 const STATS = { hull: "HULL", agi: "AGILITY", sys: "SYSTEMS", eng: "ENGINEERING" };
 const HOW_OPTIONS = {
@@ -612,13 +613,13 @@ export async function deleteValue(item, ref)
 function optionsHtml(options, value)
 {
     const current = String(value ?? "");
-    const option = ([key, label]) => `<option value="${escapeHtml(key)}"${key === current ? " selected" : ""}>${escapeHtml(label)}</option>`;
-    const parts = Object.entries(options).map(([key, label]) => (label && typeof label === "object"
-        ? (Object.keys(label).length ? `<optgroup label="${escapeHtml(key)}">${Object.entries(label).map(option).join("")}</optgroup>` : "")
-        : option([key, label])));
+    const option = ([key, label]) => ({ key, label, selected: key === current });
+    const parts = Object.entries(options)
+        .filter(([, label]) => !(label && typeof label === "object") || Object.keys(label).length)
+        .map(([key, label]) => (label && typeof label === "object" ? { group: key, options: Object.entries(label).map(option) } : option([key, label])));
     if (hasValue(value) && !(current in flatOptions(options)))
         parts.push(option([current, current.toUpperCase()]));
-    return parts.join("");
+    return renderNpciTemplateSync("v3/options.html", { parts });
 }
 
 function resolveControl(name, value, values, item)
@@ -642,40 +643,33 @@ function multiHtml(name, value, choices)
     const lower = new Set(chosen.map(entry => entry.toLowerCase()));
     const known = new Set(Object.keys(choices).map(key => key.toLowerCase()));
     const extra = chosen.filter(entry => !known.has(entry.toLowerCase())).map(entry => [entry, entry.toUpperCase()]);
-    return [...Object.entries(choices), ...extra].map(([key, label]) =>
-        `<label class="npci-toggle"><input name="${name}${MULTI_SEPARATOR}${escapeHtml(key)}" type="checkbox"${lower.has(key.toLowerCase()) ? " checked" : ""}/><span>${escapeHtml(label)}</span></label>`).join("");
+    const toggles = [...Object.entries(choices), ...extra].map(([key, label]) => ({ name: `${name}${MULTI_SEPARATOR}${key}`, checked: lower.has(key.toLowerCase()), label }));
+    return renderNpciTemplateSync("v3/toggles.html", { toggles });
 }
 
 function categoriesHtml(name, value)
 {
-    return `<div class="npci-cats">${BONUS_CATEGORIES.map(category => `<label class="npci-kind${category.key === value ? " active" : ""}"><input type="radio" name="${name}" value="${category.key}"${category.key === value ? " checked" : ""}/><span>${category.label}</span></label>`).join("")}</div>`;
+    return renderNpciTemplateSync("v3/categories.html", { name, cats: BONUS_CATEGORIES.map(category => ({ key: category.key, label: category.label, active: category.key === value })) });
 }
 
 function controlHtml(name, value, values, item = null)
 {
     const control = resolveControl(name, value, values, item);
     if (control.input === "select")
-        return `<select name="${name}" data-type="String">${optionsHtml(control.options, value)}</select>`;
+        return renderNpciTemplateSync("v3/control.html", { select: true, name, options: optionsHtml(control.options, value) });
     if (control.input === "multi")
         return multiHtml(name, value, control.choices);
-    return `<input name="${name}" value="${escapeHtml(value)}" type="text" data-dtype="String" placeholder="${escapeHtml(control.placeholder ?? FIELDS[name].placeholder ?? "")}"/>`;
-}
-
-function pillHtml(name, value)
-{
-    return `<label class="npci-toggle"><input name="${name}" type="checkbox"${value ? " checked" : ""}/><span>${escapeHtml(FIELDS[name].label)}</span></label>`;
+    return renderNpciTemplateSync("v3/control.html", { name, value, placeholder: control.placeholder ?? FIELDS[name].placeholder ?? "" });
 }
 
 function weaponsHtml(cell, values)
 {
     const chosen = cell.weapons.flatMap(name => listOf(values[name]).map(entry => flatOptions(FIELDS[name].choices)[entry] ?? Object.entries(FIELDS[name].choices).find(([key]) => key.toLowerCase() === entry.toLowerCase())?.[1] ?? entry.toUpperCase()));
-    const summary = chosen.length
-        ? chosen.map(label => `<span class="npci-chosen">${escapeHtml(label)}</span>`).join("")
-        : '<span class="npci-allnote">ALL WEAPONS</span>';
-    const open = !!values.weapons_open;
-    const limit = `<label class="npci-toggle npci-limit"><input name="weapons_open" type="checkbox"${open ? " checked" : ""}/><span><i class="fas fa-pen"></i> LIMIT</span></label>`;
-    const rows = cell.weapons.map(name => `<div class="npci-field wide"><span class="npci-label">${escapeHtml(FIELDS[name].label)}</span><div class="npci-control">${multiHtml(name, values[name], FIELDS[name].choices)}</div></div>`).join("");
-    return `<div class="npci-field wide npci-weapons"><span class="npci-label">WEAPONS</span><div class="npci-control">${summary}${limit}</div><div class="npci-weapon-rows"${open ? "" : " hidden"}>${rows}</div></div>`;
+    return renderNpciTemplateSync("v3/weapons.html", {
+        chosen,
+        open: !!values.weapons_open,
+        rows: cell.weapons.map(name => ({ label: FIELDS[name].label, toggles: multiHtml(name, values[name], FIELDS[name].choices) }))
+    });
 }
 
 function cellHtml(cell, values, ref, item)
@@ -685,7 +679,7 @@ function cellHtml(cell, values, ref, item)
     if (typeof cell !== "string" && cell.note)
     {
         const textValue = cell.note(values, item);
-        return textValue ? `<div class="${cell.className}">${escapeHtml(textValue)}</div>` : "";
+        return textValue ? renderNpciTemplateSync("v3/cell.html", { note: textValue, className: cell.className }) : "";
     }
     if (typeof cell !== "string" && cell.weapons)
         return weaponsHtml(cell, values);
@@ -696,30 +690,28 @@ function cellHtml(cell, values, ref, item)
         const shown = cell.pills.filter(name => fieldShown(name, values, ref));
         if (!shown.length)
             return "";
-        const label = cell.label ? `<span class="npci-label">${escapeHtml(cell.label)}</span>` : "";
-        return `<div class="npci-field${cell.wide ? " wide" : ""}">${label}<div class="npci-control">${shown.map(name => pillHtml(name, values[name])).join("")}</div></div>`;
+        const pills = renderNpciTemplateSync("v3/toggles.html", { toggles: shown.map(name => ({ name, checked: !!values[name], label: FIELDS[name].label })) });
+        return renderNpciTemplateSync("v3/cell.html", { pills, label: cell.label, wide: cell.wide });
     }
     const name = typeof cell === "string" ? cell : cell.field;
     if (!fieldShown(name, values, ref))
         return "";
-    return `<label class="npci-field${cell.wide ? " wide" : ""}"><span class="npci-label">${escapeHtml(fieldLabel(name, values))}</span><div class="npci-control">${controlHtml(name, values[name], values, item)}</div></label>`;
+    return renderNpciTemplateSync("v3/cell.html", { label: fieldLabel(name, values), wide: cell.wide, control: controlHtml(name, values[name], values, item) });
 }
 
 function groupsHtml(kind, values, ref, item)
 {
-    return kind.groups.map(([name, cells]) =>
-    {
-        const inner = cells.map(cell => cellHtml(cell, values, ref, item)).join("");
-        if (!inner)
-            return "";
-        const header = name ? `<div class="lancer-header lancer-primary npci-section">${name}</div>` : "";
-        return `<div class="npci-group">${header}<div class="npci-grid">${inner}</div></div>`;
-    }).join("");
+    const groups = kind.groups
+        .map(([name, cells]) => ({ name, inner: cells.map(cell => cellHtml(cell, values, ref, item)).join("") }))
+        .filter(group => group.inner);
+    return renderNpciTemplateSync("v3/groups.html", { groups });
 }
 
 function kindTilesHtml(current)
 {
-    return `<div class="npci-kindrows">${KIND_ROWS.map(([label, keys]) => `<div class="npci-kindrow"><span class="npci-label">${label}</span><div class="npci-kindgrid">${keys.map(key => `<button type="button" class="npci-kind${key === current ? " active" : ""}" data-kind="${key}"><i class="${KINDS[key].icon}"></i><span>${KINDS[key].label}</span></button>`).join("")}</div></div>`).join("")}</div>`;
+    return renderNpciTemplateSync("v3/kind-tiles.html", {
+        rows: KIND_ROWS.map(([label, keys]) => ({ label, tiles: keys.map(key => ({ key, active: key === current, icon: KINDS[key].icon, label: KINDS[key].label })) }))
+    });
 }
 
 function collectValues(formData)
@@ -737,27 +729,21 @@ function collectValues(formData)
     return values;
 }
 
-export class V3DataEditor extends FormApplicationBase
+export class V3DataEditor extends ApplicationV2
 {
+    static DEFAULT_OPTIONS = {
+        classes: ["targeted-form-editor", "npci-v3-editor", "themed", "theme-light"],
+        position: { width: 460, height: "auto" }
+    };
+
     constructor(item, ref, options = {})
     {
-        super({}, options);
+        super(options);
         this.item = item;
         this.ref = ref;
         this.kindName = ref.kind ?? "status";
         this.values = null;
-    }
-
-    static get defaultOptions()
-    {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            classes: ["lancer", "targeted-form-editor", "npci-v3-editor"],
-            width: 460,
-            height: "auto",
-            submitOnChange: false,
-            submitOnClose: false,
-            closeOnSubmit: true
-        });
+        this._submitting = false;
     }
 
     get title()
@@ -765,23 +751,38 @@ export class V3DataEditor extends FormApplicationBase
         return `${this.ref.isNew ? "Add" : "Edit"} v3 data: ${this.item.name}`;
     }
 
+    get form()
+    {
+        return this.element?.querySelector("form.lancer") ?? null;
+    }
+
     _bodyHtml()
     {
         return groupsHtml(KINDS[this.kindName], this.values, this.ref, this.item);
     }
 
-    async _renderInner()
+    async _renderHTML()
     {
         const kind = KINDS[this.kindName];
         this.values ??= readValues(this.item, this.ref, this.kindName);
-        const source = [this.item.name, this.ref.label].filter(Boolean).map(escapeHtml).join(" · ");
-        const header = `<div class="lancer-header lancer-primary npci-head"><i class="${kind.icon} i--3 i--light"></i><span class="major">${kind.label}</span><span class="npci-source">${source}</span></div>`;
-        const tiles = this.ref.isNew ? kindTilesHtml(this.kindName) : "";
-        const preview = this.options.preview ? '<div class="npci-preview" hidden><span class="npci-label">On the sheet</span><div class="npci-preview-chips"></div></div>' : "";
-        const buttons = `<div class="npci-buttons"><button type="submit" data-button="confirm"><i class="fas fa-save"></i> Save</button><button type="button" data-button="cancel"><i class="fas fa-times"></i> Cancel</button></div>`;
-        const html = $(`<form class="lancer" autocomplete="off" onsubmit="event.preventDefault()">${header}${tiles}<div class="npci-body">${this._bodyHtml()}</div>${preview}${buttons}</form>`);
-        this.form = html[0];
-        return html;
+        return renderNpciTemplateSync("v3/form.html", {
+            icon: kind.icon,
+            label: kind.label,
+            source: [this.item.name, this.ref.label].filter(Boolean).join(" · "),
+            tiles: this.ref.isNew ? kindTilesHtml(this.kindName) : "",
+            body: this._bodyHtml(),
+            preview: !!this.options.preview
+        });
+    }
+
+    _replaceHTML(result, content)
+    {
+        content.innerHTML = result;
+    }
+
+    _getSubmitData()
+    {
+        return foundry.utils.flattenObject(new foundry.applications.ux.FormDataExtended(this.form).object);
     }
 
     _formValues()
@@ -801,7 +802,7 @@ export class V3DataEditor extends FormApplicationBase
                 delete values[name];
         }
         this.values = values;
-        const body = this.element.find(".npci-body");
+        const body = $(this.element).find(".npci-body");
         body.html(this._bodyHtml());
         if (changedName)
             body.find(`[name="${changedName}"]`).trigger("focus");
@@ -811,8 +812,8 @@ export class V3DataEditor extends FormApplicationBase
 
     _updatePreview()
     {
-        const box = this.element?.find(".npci-preview");
-        if (!box?.length)
+        const box = $(this.element).find(".npci-preview");
+        if (!box.length)
             return;
         const applied = applyValues(this.item, this.ref, this.kindName, this._formValues());
         const html = applied.empty ? "" : (this.options.preview(applied.entries, applied.ref) ?? "");
@@ -820,9 +821,15 @@ export class V3DataEditor extends FormApplicationBase
         box.prop("hidden", !html);
     }
 
+    async _onRender(context, options)
+    {
+        await super._onRender(context, options);
+        this.form.onsubmit = event => this._onSubmit(event);
+        this.activateListeners($(this.element.querySelector(".window-content").children));
+    }
+
     activateListeners(html)
     {
-        super.activateListeners(html);
         html.find("button.npci-kind").on("click", event =>
         {
             event.preventDefault();
@@ -838,6 +845,30 @@ export class V3DataEditor extends FormApplicationBase
         html.on("change", "select, input[type=checkbox], input[type=radio]", event => this._refresh(event.currentTarget.name));
         html.on("input", "input[type=text]", () => this._updatePreview());
         this._updatePreview();
+    }
+
+    async _onSubmit(event)
+    {
+        event.preventDefault();
+        if (this._submitting)
+            return;
+        this._submitting = true;
+        const formData = this._getSubmitData();
+        let closeForm = true;
+
+        try
+        {
+            await this._updateObject(event, formData);
+        }
+        catch (error)
+        {
+            console.error(error);
+            closeForm = false;
+        }
+
+        this._submitting = false;
+        if (closeForm)
+            await this.close();
     }
 
     async _updateObject(_event, formData)

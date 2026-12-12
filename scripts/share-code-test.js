@@ -4,7 +4,8 @@ import {
     getV3ApiKey,
     cdnFetch
 } from "./v3-api.js";
-import { escapeHtml } from "./utils.js";
+import { NpciDialog } from "./npci-dialog.js";
+import { renderNpciTemplate, renderNpciTemplateSync } from "./npci-templates.js";
 
 async function testOne(proxy, v3Url, headers)
 {
@@ -58,58 +59,25 @@ async function fetchCdnFromEntry(entry)
 }
 
 
-function copyBtn(label = "Copy JSON")
+function proxyView(result)
 {
-    return `<button type="button" class="sct-copy"><i class="fas fa-copy"></i> ${label}</button>`;
+    return {
+        proxy: result.proxy,
+        ok: result.ok,
+        status: result.status === null ? "(no response)" : result.status,
+        json: result.parsed ? JSON.stringify(result.parsed, null, 2) : "",
+        error: result.error || "",
+        raw: result.body.slice(0, 500)
+    };
 }
 
-function renderProxyBlock(result)
-{
-    const cls = result.ok ? "ok" : "fail";
-    const status = result.status === null ? "(no response)" : result.status;
-    const jsonStr = result.parsed ? JSON.stringify(result.parsed, null, 2) : "";
-    const detail = result.parsed
-        ? `<pre class="sct-json" data-copy="${escapeHtml(jsonStr)}">${escapeHtml(jsonStr)}</pre>`
-        : `<div class="sct-error">${escapeHtml(result.error || "")}</div>
-           <details><summary>Raw body (first 500 chars)</summary><pre class="sct-raw">${escapeHtml(result.body.slice(0, 500))}</pre></details>`;
-    return `
-        <div class="sct-proxy sct-${cls}">
-            <div class="sct-proxy-head">
-                <strong>${escapeHtml(result.proxy)}</strong>
-                <span class="sct-status">HTTP ${status}</span>
-                <span class="sct-verdict">${result.ok ? "✓ JSON" : "✗"}</span>
-                ${result.parsed ? copyBtn() : ""}
-            </div>
-            ${detail}
-        </div>
-    `;
-}
-
-function renderCdnBlock(cdn)
+function cdnView(cdn)
 {
     if (!cdn)
-        return "";
+        return null;
     if (cdn.parsed)
-    {
-        const jsonStr = JSON.stringify(cdn.parsed, null, 2);
-        return `
-            <div class="sct-cdn sct-ok">
-                <div class="sct-proxy-head">
-                    <strong>CDN payload</strong>
-                    <span class="sct-status">HTTP ${cdn.status}</span>
-                    ${copyBtn("Copy CDN JSON")}
-                </div>
-                <pre class="sct-json" data-copy="${escapeHtml(jsonStr)}">${escapeHtml(jsonStr)}</pre>
-            </div>
-        `;
-    }
-    return `
-        <div class="sct-cdn sct-fail">
-            <div class="sct-proxy-head"><strong>CDN payload</strong><span class="sct-status">HTTP ${cdn.status ?? "?"}</span></div>
-            <div class="sct-error">${escapeHtml(cdn.error || "")}</div>
-            ${cdn.body ? `<pre class="sct-raw">${escapeHtml(cdn.body)}</pre>` : ""}
-        </div>
-    `;
+        return { json: JSON.stringify(cdn.parsed, null, 2), status: cdn.status };
+    return { json: "", status: cdn.status ?? "?", error: cdn.error || "", body: cdn.body || "" };
 }
 
 function wireCopyButtons(rootEl)
@@ -162,7 +130,7 @@ async function testDirect(url, headers)
 async function runTest(html, code)
 {
     const out = html.querySelector(".sct-output");
-    out.innerHTML = `<div class="sct-info">Testing share code "${escapeHtml(code)}" (direct + ${CORS_PROXIES.length} proxies)...</div>`;
+    out.innerHTML = await renderNpciTemplate("share-code/info.html", { code, count: CORS_PROXIES.length });
 
     const v3Url = `${getV3ApiBase()}/code?scope=item&codes=${encodeURIComponent(JSON.stringify([code]))}&_=${Date.now()}`;
     const headers = { "Content-Type": "application/json", "x-api-key": getV3ApiKey() };
@@ -174,40 +142,22 @@ async function runTest(html, code)
         results.push(await testOne(proxy, v3Url, headers));
 
     const successful = results.find(result => result.ok && result.parsed);
-    let cdnBlock = "";
+    let cdn = null;
     if (successful)
     {
         const entry = Array.isArray(successful.parsed) ? successful.parsed[0] : successful.parsed;
         if (entry?.uri)
-        {
-            const cdn = await fetchCdnFromEntry(entry);
-            cdnBlock = renderCdnBlock(cdn);
-        }
+            cdn = cdnView(await fetchCdnFromEntry(entry));
     }
 
-    out.innerHTML = `
-        <div class="sct-summary">
-            ${successful ? `<span class="sct-ok-pill">✓ ${escapeHtml(successful.proxy)} returned valid JSON</span>` : `<span class="sct-fail-pill">✗ Nothing returned valid JSON</span>`}
-        </div>
-        ${results.map(renderProxyBlock).join("")}
-        ${cdnBlock}
-    `;
+    out.innerHTML = await renderNpciTemplate("share-code/results.html", { successful: successful?.proxy ?? "", results: results.map(proxyView), cdn });
     wireCopyButtons(out);
 }
 
 export function openShareCodeTest()
 {
-    const content = `
-        <div class="sct-root">
-            <p class="sct-hint">Tests a share code against each CORS proxy. Shows raw responses and identifies which (if any) returns valid JSON.</p>
-            <div class="sct-input-row">
-                <input type="text" class="sct-code" placeholder="Share code (e.g. G36W4ET5XGAV)" maxlength="32">
-                <button type="button" class="sct-go">Test</button>
-            </div>
-            <div class="sct-output"></div>
-        </div>
-    `;
-    const dialog = new Dialog({
+    const content = renderNpciTemplateSync("share-code/test.html");
+    const dialog = new NpciDialog({
         title: "Share Code Test",
         content,
         buttons: {
@@ -227,7 +177,7 @@ export function openShareCodeTest()
                 runTest(root, code);
             };
             testButton.addEventListener("click", event => { event.preventDefault(); runEnteredCode(); });
-            input.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); runEnteredCode(); } });
+            input.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); runEnteredCode(); } });
             input.focus();
         }
     }, {
@@ -239,22 +189,11 @@ export function openShareCodeTest()
     dialog.render(true);
 }
 
-export class ShareCodeTestMenu extends FormApplication
+export class ShareCodeTestMenu extends foundry.applications.api.ApplicationV2
 {
-    static get defaultOptions()
-    {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            id: "share-code-test-menu",
-            template: "templates/sidebar/dialog.html",
-            title: "Share Code Test",
-            popOut: false
-        });
-    }
-    render(_force, _options)
+    async render()
     {
         openShareCodeTest();
         return this;
     }
-    async close(_options) { return; }
-    async _updateObject() {}
 }

@@ -3,6 +3,7 @@
 
 import { MODULE_ID } from "./utils.js";
 import { getV3Data } from "./v3-data.js";
+import { renderNpciTemplateSync } from "./npci-templates.js";
 
 const JSZIP_CDN = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm";
 
@@ -1174,10 +1175,20 @@ const PURE_DIRECT_FIELDS = ["name", "pilot", "mech", "activation", "condition", 
 const QUALIFIER_FIELDS = ["name", "pilot", "mech"];
 const ACTION_LIST_KEYS = ["actions", "sub_actions", "active_actions", "passive_actions"];
 const BONUS_LIST_KEYS = ["bonuses", "active_bonuses", "passive_bonuses"];
-const PURE_BONUS_FIELDS = ["id", "val", "accuracy", "difficulty", "damage_types", "range_types", "weapon_types", "weapon_sizes", "overwrite", "replace", "condition", "max"];
+const PURE_BONUS_FIELDS = ["id", "val", "accuracy", "difficulty", "damage_types", "range_types", "weapon_types", "weapon_sizes", "overwrite", "replace", "override", "condition", "max"];
 
 const DATA_BONUS_IDS = ["immunity", "resistance", "threat", "knockback", "boost", "activations", "heat_cap", "thrown", "min_range", "extra_action"];
 const FLAT_BONUS_IDS = ["attack", "grapple", "ram"];
+const NPC_STAT_BONUS_KEYS = {
+    hp: "hp", armor: "armor", structure: "structure", stress: "stress", heatcap: "heatcap", heat_cap: "heatcap",
+    speed: "speed", evasion: "evasion", edef: "edef", sensor: "sensor", save: "save", size: "size", activations: "activations",
+    hull: "hull", agility: "agility", systems: "systems", engineering: "engineering"
+};
+const NPC_STAT_PATHS = {
+    hp: "system.hp.max", heatcap: "system.heat.max", structure: "system.structure.max", stress: "system.stress.max",
+    sensor: "system.sensor_range", agility: "system.agi", systems: "system.sys", engineering: "system.eng"
+};
+const NPC_REPLACE_PRIORITY = 15;
 
 function isDataBonus(bonus)
 {
@@ -1185,9 +1196,85 @@ function isDataBonus(bonus)
     return DATA_BONUS_IDS.includes(bonus?.id) || (FLAT_BONUS_IDS.includes(bonus?.id) && val !== "" && val !== "0");
 }
 
-function isPureBonus(bonus)
+function npcFlatValue(val)
 {
-    return !!bonus && typeof bonus === "object" && !!(bonus.condition || Number(bonus.accuracy) || Number(bonus.difficulty) || isDataBonus(bonus));
+    const parts = Array.isArray(val) ? val : String(val).split("/");
+    const numbers = parts.map(part => (/^\s*-?\d+(\.\d+)?\s*$/.test(String(part)) ? Math.ceil(Number(part)) : NaN));
+    return numbers.length && numbers.every(number => number === numbers[0]) ? numbers[0] : null;
+}
+
+function npcStatBonus(bonus)
+{
+    const key = NPC_STAT_BONUS_KEYS[bonus?.id];
+    if (!key || bonus.val === undefined || bonus.val === null || bonus.val === "" || bonus.val === true || bonus.type === "flag")
+        return null;
+    const value = npcFlatValue(bonus.val);
+    const final = bonus.override === true || (bonus.overwrite && bonus.replace);
+    if (bonus.condition || value === null || (bonus.overwrite && !bonus.replace) || (final && !value))
+        return { key, target: "data" };
+    if (final)
+        return { key, value, target: "override" };
+    if (bonus.replace)
+        return { key, value, target: "replace" };
+    return value ? { key, value, target: "bonus" } : null;
+}
+
+function isNativeNpcStat(bonus, npcFeature)
+{
+    const target = npcFeature ? npcStatBonus(bonus)?.target : null;
+    return !!target && target !== "data";
+}
+
+function isPureBonus(bonus, npcFeature = false)
+{
+    if (!bonus || typeof bonus !== "object")
+        return false;
+    if (bonus.condition || Number(bonus.accuracy) || Number(bonus.difficulty))
+        return true;
+    if (npcFeature && npcStatBonus(bonus))
+        return !isNativeNpcStat(bonus, npcFeature);
+    return isDataBonus(bonus);
+}
+
+function pureBonusRecord(bonus, npcFeature)
+{
+    const record = pickFields(bonus, PURE_BONUS_FIELDS);
+    if (isNativeNpcStat(bonus, npcFeature))
+        for (const field of ["val", "overwrite", "replace", "override"])
+            delete record[field];
+    return record;
+}
+
+function applyNpcStatBonuses(feature)
+{
+    const replace = {};
+    for (const bonus of Array.isArray(feature?.bonuses) ? feature.bonuses : [])
+    {
+        const stat = npcStatBonus(bonus);
+        if (stat?.target === "bonus")
+            feature.bonus = { ...(feature.bonus ?? {}), [stat.key]: (Number(feature.bonus?.[stat.key]) || 0) + stat.value };
+        else if (stat?.target === "override")
+            feature.override = { ...(feature.override ?? {}), [stat.key]: Math.max(stat.value, Number(feature.override?.[stat.key] ?? stat.value)) };
+        else if (stat?.target === "replace")
+            replace[stat.key] = (replace[stat.key] ?? 0) + stat.value;
+    }
+    return Object.keys(replace).length ? replace : null;
+}
+
+function npcReplaceEffect(item, replace)
+{
+    return {
+        name: `${item.name} - replaces base`,
+        img: item.img,
+        transfer: true,
+        flags: { [MODULE_ID]: { v3Replace: true } },
+        changes: Object.entries(replace).map(([key, value]) => ({
+            key: NPC_STAT_PATHS[key] ?? `system.${key}`,
+            mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE,
+            priority: NPC_REPLACE_PRIORITY,
+            value: String(value)
+        }))
+    };
 }
 
 function pickFields(source, fields)
@@ -1208,10 +1295,10 @@ function addPureData(out, path, data)
         out[path] = data;
 }
 
-function effectPureData(effect)
+function effectPureData(effect, npcFeature)
 {
     const picked = pickFields(effect, PURE_EFFECT_FIELDS);
-    const bonuses = Array.isArray(effect?.bonuses) ? effect.bonuses.filter(bonus => bonus && (effect.condition || effect.duration || bonus.condition || isAccuracyRecord(bonus))) : [];
+    const bonuses = Array.isArray(effect?.bonuses) ? effect.bonuses.filter(bonus => bonus && (effect.condition || effect.duration || bonus.condition || isAccuracyRecord(bonus) || (npcFeature && npcStatBonus(bonus)?.target === "data"))) : [];
     if (bonuses.length)
         picked.bonuses = bonuses;
     return picked;
@@ -1257,7 +1344,7 @@ function collectPureData(value, path, npcFeature, out)
         const childPath = path ? `${path}.${key}` : key;
         if ((key === "active_effects" || key === "passive_effects") && Array.isArray(child))
         {
-            child.forEach((effect, index) => addPureData(out, `${childPath}.${index}`, effectPureData(effect)));
+            child.forEach((effect, index) => addPureData(out, `${childPath}.${index}`, effectPureData(effect, npcFeature)));
         }
         else if (ACTION_LIST_KEYS.includes(key) && Array.isArray(child))
         {
@@ -1288,8 +1375,8 @@ function collectPureData(value, path, npcFeature, out)
         {
             child.forEach((bonus, index) =>
             {
-                if (isPureBonus(bonus))
-                    addPureData(out, `${childPath}.${index}`, { bonuses: [pickFields(bonus, PURE_BONUS_FIELDS)] });
+                if (isPureBonus(bonus, npcFeature))
+                    addPureData(out, `${childPath}.${index}`, { bonuses: [pureBonusRecord(bonus, npcFeature)] });
             });
         }
         else if (key === "damage" && Array.isArray(child))
@@ -1762,8 +1849,14 @@ export async function translateV3LcpBlob(inputBlob)
         translateNpcClass(cls, droppedEffects);
     for (const tmpl of allTemplates)
         translateNpcTemplate(tmpl, droppedEffects);
+    const npcReplace = {};
     for (const feat of allFeatures)
+    {
+        const replace = eidolonFeatureLids.includes(feat.id) ? null : applyNpcStatBonuses(feat);
+        if (replace)
+            npcReplace[feat.id] = replace;
         translateNpcFeatureCommon(feat, droppedEffects);
+    }
 
     for (const cls of allClasses)
         rebuildFeatureListsOnClass(cls, allFeatures);
@@ -1809,6 +1902,7 @@ export async function translateV3LcpBlob(inputBlob)
         blob: outBlob,
         manifest: outManifest,
         pureData,
+        npcReplace,
         summary: {
             alreadyV2: false,
             classes: allClasses.length,
@@ -2014,7 +2108,6 @@ function renderV3Summary(root, anchor, summary)
     {
         el = document.createElement("ul");
         el.className = "lni-v3-summary";
-        el.style.cssText = "list-style: none; padding: 0 8px; margin: 4px 0;";
     }
     el.dataset.lniKey = payloadKey;
     const rows = [];
@@ -2032,17 +2125,12 @@ function renderV3Summary(root, anchor, summary)
     }
     const droppedAe = sumActiveEffects(summary.droppedActiveEffects ?? []).total + sumActiveEffects(summary.droppedItemActiveEffects ?? []).total;
     const droppedLayers = summary.droppedEidolonLayers?.length ?? 0;
-    el.innerHTML = rows.map(([count, label]) =>
-        `<li style="display: flex; align-items: center; gap: 8px; margin: 2px 0;">
-            <span style="display: inline-block; min-width: 28px; padding: 2px 6px; background: #a91c1c; color: #fff; border-radius: 12px; text-align: center; font-weight: bold;">${count}</span>
-            <span>${label}</span>
-        </li>`
-    ).join("") + (droppedAe || droppedLayers
-        ? `<li style="margin-top: 6px; font-size: 0.85em; opacity: 0.75;">
-               ${droppedAe ? `${droppedAe} active_effect blocks translated or text-mapped. ` : ""}
-               ${droppedLayers ? `${droppedLayers} eidolon layers dropped (v3-only).` : ""}
-           </li>`
-        : "");
+    el.innerHTML = renderNpciTemplateSync("lcp-shim/summary.html", {
+        rows: rows.map(([count, label]) => ({ count, label })),
+        dropped: !!(droppedAe || droppedLayers),
+        droppedAe,
+        droppedLayers
+    });
     return el;
 }
 
@@ -2094,6 +2182,44 @@ async function sortEidolonContentIntoFolder(summary)
     await moveToEidolonFolder(featurePack ?? itemsPack, featureLids);
 }
 
+function isReplaceEffect(effect)
+{
+    return !!effect.getFlag?.(MODULE_ID, "v3Replace");
+}
+
+async function syncReplaceEffects(syncs)
+{
+    const byPack = new Map();
+    for (const sync of syncs)
+        byPack.set(sync.document.pack, [...(byPack.get(sync.document.pack) ?? []), sync]);
+    for (const [collection, packSyncs] of byPack)
+    {
+        const pack = game.packs.get(collection);
+        const wasLocked = pack?.locked;
+        if (wasLocked)
+            await pack.configure({ locked: false });
+        try
+        {
+            for (const { document, replace } of packSyncs)
+            {
+                const [kept, ...stale] = document.effects.filter(isReplaceEffect);
+                const remove = [...stale, ...(kept && !replace ? [kept] : [])].map(effect => effect.id);
+                if (remove.length)
+                    await document.deleteEmbeddedDocuments("ActiveEffect", remove);
+                if (replace && kept)
+                    await kept.update(npcReplaceEffect(document, replace));
+                else if (replace)
+                    await document.createEmbeddedDocuments("ActiveEffect", [npcReplaceEffect(document, replace)]);
+            }
+        }
+        finally
+        {
+            if (wasLocked)
+                await pack.configure({ locked: true });
+        }
+    }
+}
+
 async function importLcpDowntime(file)
 {
     const importer = game.modules.get("lancer-automations")?.api?.importDowntimeActionsJson;
@@ -2121,7 +2247,7 @@ async function translateSelectedV3(file)
 {
     try
     {
-        const { blob, manifest, summary, pureData } = await getOrTranslate(file);
+        const { blob, manifest, summary, pureData, npcReplace } = await getOrTranslate(file);
         if (summary.alreadyV2)
         {
             ui.notifications.info(`"${manifest.name}" is already v2. Nothing to translate.`);
@@ -2157,19 +2283,26 @@ async function translateSelectedV3(file)
         };
         const pack = `${manifest.name ?? ""} ${manifest.version ?? ""}`.trim();
         const flagFor = pure => ({ pack, entries: Object.entries(pure).map(([path, data]) => ({ path, data })) });
+        const replaceSyncs = [];
         const stampCreate = (document, data) =>
         {
-            const pure = pureData?.[data?.system?.lid ?? document.system?.lid];
+            const lid = data?.system?.lid ?? document.system?.lid;
+            const pure = pureData?.[lid];
             if (pure)
                 document.updateSource({ [`flags.${MODULE_ID}.v3`]: flagFor(pure) });
+            if (document.type === "npc_feature" && npcReplace?.[lid])
+                document.updateSource({ effects: [npcReplaceEffect(document, npcReplace[lid])] });
         };
         const stampUpdate = (document, changes) =>
         {
-            const pure = pureData?.[document.system?.lid];
+            const lid = document.system?.lid;
+            const pure = pureData?.[lid];
             if (pure)
                 foundry.utils.setProperty(changes, `flags.${MODULE_ID}.==v3`, flagFor(pure));
             else if (document.getFlag(MODULE_ID, "v3"))
                 foundry.utils.setProperty(changes, `flags.${MODULE_ID}.-=v3`, null);
+            if (document.type === "npc_feature" && (npcReplace?.[lid] || document.effects.some(isReplaceEffect)))
+                replaceSyncs.push({ document, replace: npcReplace?.[lid] ?? null });
         };
         const createHookId = Hooks.on("preCreateItem", stampCreate);
         const updateHookId = Hooks.on("preUpdateItem", stampUpdate);
@@ -2185,6 +2318,7 @@ async function translateSelectedV3(file)
         }
         if (importErrors.length && !createdCount)
             throw importErrors[0];
+        await syncReplaceEffects(replaceSyncs);
 
         // Post-import: move eidolon content into a dedicated "Eidolons" subfolder in
         // each pack so GMs don't confuse layer templates / features with regular NPC content.
@@ -2292,10 +2426,6 @@ async function refreshButtonState(root)
     const desiredClass = (importBtn?.className ? importBtn.className + " " : "") + "lni-translate-v3-btn";
     if (translateBtn.className !== desiredClass)
         translateBtn.className = desiredClass;
-    if (!translateBtn.style.cssText)
-    {
-        translateBtn.style.cssText = "margin: 8px; padding: 8px 12px; width: calc(100% - 16px); font-size: 14px;";
-    }
     if (translateBtn.parentElement !== anchor)
         anchor.appendChild(translateBtn);
     translateBtn.onclick = (ev) =>

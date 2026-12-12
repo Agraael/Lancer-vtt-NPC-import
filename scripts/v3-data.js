@@ -1,6 +1,7 @@
 import { MODULE_ID } from "./utils.js";
 
 const RESIST_TYPES = ["burn", "energy", "explosive", "heat", "kinetic"];
+const ALL_DAMAGE_TYPES = ["burn", "energy", "explosive", "kinetic"];
 const DAMAGE_SUBJECTS = [...RESIST_TYPES, "aoe", "all"];
 const STATUS_ALIASES = { slowed: "slow", lock_on: "lockon", "lock on": "lockon", danger_zone: "dangerzone", down_and_out: "downandout", shut_down: "shutdown" };
 const SAVE_STATS = { hull: "hull", agi: "agility", agility: "agility", sys: "systems", systems: "systems", eng: "engineering", engineering: "engineering" };
@@ -131,7 +132,7 @@ function normalizeResist(list, immunity, vulnerability)
         if (entry.immunity)
         {
             const subject = String(entry.immunity).trim().toLowerCase();
-            const damageTypes = subject === "all" ? RESIST_TYPES : [subject];
+            const damageTypes = subject === "all" ? ALL_DAMAGE_TYPES : [subject];
             if (DAMAGE_SUBJECTS.includes(subject))
                 damageTypes.forEach(damageType => immunity.push({ status: null, damage: damageType, ...common }));
             else
@@ -141,13 +142,13 @@ function normalizeResist(list, immunity, vulnerability)
         const vulnerable = String(entry.vulnerable ?? entry.vulnerability ?? "").trim().toLowerCase();
         if (vulnerable)
         {
-            (vulnerable === "all" ? RESIST_TYPES : [vulnerable]).forEach(damageType => vulnerability.push({ type: damageType, ...common }));
+            (vulnerable === "all" ? ALL_DAMAGE_TYPES : [vulnerable]).forEach(damageType => vulnerability.push({ type: damageType, ...common }));
             continue;
         }
         const type = String(entry.resist ?? entry.resistance ?? "").trim().toLowerCase();
         if (!type)
             continue;
-        const types = type === "all" ? RESIST_TYPES : [type];
+        const types = type === "all" ? ALL_DAMAGE_TYPES : [type];
         for (const damageType of types)
         {
             if (entry.val === "immunity")

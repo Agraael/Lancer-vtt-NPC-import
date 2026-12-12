@@ -1,0 +1,76 @@
+{{#*inline "packRow"}}
+<label class="refresh-pack-row">
+    <input type="checkbox" data-collection="{{collection}}" {{#if checked}}checked{{/if}}>
+    <span class="refresh-pack-label">{{label}}</span>
+    <span class="refresh-pack-source">{{source}}</span>
+</label>
+{{/inline}}
+{{#*inline "itemSection"}}
+<div class="refresh-pack-section" data-kind="item">
+    <div class="refresh-pack-section-header">
+        <span><i class="fas fa-cube"></i> Item compendiums <em class="refresh-pack-required">required</em></span>
+        <span class="refresh-pack-bulk">
+            <button type="button" data-bulk="all">All</button>
+            <button type="button" data-bulk="none">None</button>
+        </span>
+    </div>
+    <div class="refresh-pack-hint">Source of truth. Each actor item is compared to its match in these packs.</div>
+    <div class="refresh-pack-list">
+        {{#each itemRows}}{{> packRow}}{{/each}}
+    </div>
+</div>
+{{/inline}}
+<div class="lancer-dialog-base lancer-refresh-content">
+    <div class="lancer-dialog-header">
+        <div class="lancer-dialog-title">REFRESH // PICK COMPENDIUMS</div>
+        <div class="lancer-dialog-subtitle">Only the selected packs will be scanned</div>
+    </div>
+    <div class="refresh-pack-section refresh-lcp-section">
+        <div class="refresh-pack-section-header">
+            <span><i class="fas fa-file-archive"></i> LCP file <em class="refresh-pack-optional">optional</em></span>
+        </div>
+        <div class="refresh-pack-hint">Restrict the refresh to LIDs from a single .lcp / .json file.</div>
+        <div class="refresh-lcp-row">
+            <button type="button" class="refresh-lcp-pick" data-act="lcp-pick">
+                <i class="fas fa-folder-open"></i> Choose .lcp / .json file...
+            </button>
+            <button type="button" class="refresh-lcp-clear" data-act="lcp-clear">Clear</button>
+            <input type="file" class="refresh-lcp-input" accept=".lcp,.zip,.json">
+        </div>
+        <div class="refresh-lcp-status">No LCP file loaded - scan covers every selected compendium item.</div>
+    </div>
+    {{#if all}}<div class="refresh-pack-columns">{{> itemSection}}
+    <div class="refresh-pack-section" data-kind="actor">
+        <div class="refresh-pack-section-header">
+            <span><i class="fas fa-user"></i> Actor scan targets</span>
+            <span class="refresh-pack-bulk">
+                <button type="button" data-bulk="all">All</button>
+                <button type="button" data-bulk="none">None</button>
+            </span>
+        </div>
+        <div class="refresh-pack-hint">Pick folders from the sidebar tab and/or actor compendiums.</div>
+        <div class="refresh-pack-list">
+            {{#if hasWorld}}
+            <div class="refresh-pack-group-header">World actors (by folder)</div>
+            {{#each folderRows}}
+            <label class="refresh-pack-row refresh-folder-row" style="padding-left:{{padding}}px">
+                <input type="checkbox" data-folder="{{id}}" {{#if checked}}checked{{/if}}>
+                <span class="refresh-pack-label"><i class="fas fa-folder"></i> {{name}}</span>
+                <span class="refresh-pack-source">{{count}} actor(s)</span>
+            </label>
+            {{/each}}
+            {{#if noFolder}}
+            <label class="refresh-pack-row refresh-folder-row">
+                <input type="checkbox" data-folder="{{noFolder.id}}" {{#if noFolder.checked}}checked{{/if}}>
+                <span class="refresh-pack-label"><i class="fas fa-folder-open"></i> (No folder)</span>
+                <span class="refresh-pack-source">{{noFolder.count}} actor(s)</span>
+            </label>
+            {{/if}}
+            {{else}}<div class="refresh-pack-empty">No world actors.</div>{{/if}}
+            {{#if actorRows.length}}
+            <div class="refresh-pack-group-header">Actor compendiums</div>
+            {{#each actorRows}}{{> packRow}}{{/each}}
+            {{/if}}
+        </div>
+    </div></div>{{else}}{{> itemSection}}{{/if}}
+</div>

@@ -1,0 +1,448 @@
+<style>
+#lcp-debug-diff, #lcp-debug-diff * {
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    user-select: text;
+}
+#lcp-debug-diff .lcp-diff-actions button {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: 32px !important;
+    padding: 3px 10px !important;
+    line-height: 22px !important;
+    font-size: 13px !important;
+    flex: 0 0 auto !important;
+}
+:where(#lcp-debug-diff) .lcp-diff-root { font-size: 12px; color: var(--la-ink); }
+:where(#lcp-debug-diff) .lcp-diff-head { padding: 6px 8px; border: 1px solid var(--la-edge); border-radius: 4px; margin-bottom: 8px; background: rgba(0,0,0,0.05); }
+:where(#lcp-debug-diff) .lcp-diff-ver { color: var(--la-ink-dim); margin-left: 4px; }
+:where(#lcp-debug-diff) .lcp-diff-totals { margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
+:where(#lcp-debug-diff) .lcp-diff-pill { padding: 1px 6px; border-radius: 8px; font-weight: bold; color: #fff; }
+:where(#lcp-debug-diff) .lcp-diff-a { background: #2c3e50; }
+:where(#lcp-debug-diff) .lcp-diff-b { background: #34495e; }
+:where(#lcp-debug-diff) .lcp-diff-add { background: #1e6f3a; }
+:where(#lcp-debug-diff) .lcp-diff-rem { background: #7a2424; }
+:where(#lcp-debug-diff) .lcp-diff-chg { background: #7a5c1c; }
+:where(#lcp-debug-diff) .lcp-diff-bucket { margin: 4px 0; border: 1px solid var(--la-edge); border-radius: 4px; background: rgba(0,0,0,0.02); }
+:where(#lcp-debug-diff) .lcp-diff-bucket > summary { padding: 4px 8px; cursor: pointer; background: rgba(0,0,0,0.06); font-weight: bold; color: var(--la-ink); }
+:where(#lcp-debug-diff) .lcp-diff-rows { list-style: none; margin: 0; padding: 4px 8px; max-height: 320px; overflow: auto; }
+:where(#lcp-debug-diff) .lcp-diff-row { padding: 2px 0; border-bottom: 1px dotted var(--la-edge); }
+:where(#lcp-debug-diff) .lcp-diff-tag {
+    display: inline-block; min-width: 64px; padding: 1px 4px;
+    font-weight: bold; font-size: 10px; border-radius: 3px; margin-right: 6px; color: #fff;
+}
+:where(#lcp-debug-diff) .lcp-diff-row-add .lcp-diff-tag { background: #1e6f3a; }
+:where(#lcp-debug-diff) .lcp-diff-row-rem .lcp-diff-tag { background: #7a2424; }
+:where(#lcp-debug-diff) .lcp-diff-row-chg .lcp-diff-tag { background: #7a5c1c; }
+:where(#lcp-debug-diff) .lcp-diff-row-unc .lcp-diff-tag { background: #555; }
+:where(#lcp-debug-diff) .lcp-diff-row-unc { opacity: 0.75; }
+:where(#lcp-debug-diff) .lcp-diff-name { color: var(--la-ink-dim); margin-left: 6px; font-style: italic; }
+:where(#lcp-debug-diff) .lcp-diff-row > code { background: rgba(0,0,0,0.08); padding: 1px 4px; border-radius: 2px; color: var(--la-ink); }
+:where(#lcp-debug-diff) .lcp-diff-fields { margin: 4px 0 6px 16px; padding: 0; list-style: none; }
+:where(#lcp-debug-diff) .lcp-diff-field { padding: 2px 0; border-left: 2px solid var(--la-edge); padding-left: 6px; margin-bottom: 4px; }
+:where(#lcp-debug-diff) .lcp-diff-field > code {
+    display: inline-block; background: #2c3e50; color: #fff;
+    padding: 1px 6px; border-radius: 2px; font-weight: bold; font-size: 11px;
+}
+:where(#lcp-debug-diff) .lcp-diff-from { display: block; color: #8a1d1d; padding-left: 12px; word-break: break-all; }
+:where(#lcp-debug-diff) .lcp-diff-to { display: block; color: #1e6f3a; padding-left: 12px; word-break: break-all; }
+:where(#lcp-debug-diff) .lcp-diff-field-more { color: var(--la-ink-dim); font-style: italic; padding: 2px 0 0 6px; }
+:where(#lcp-debug-diff) .lcp-diff-empty { color: var(--la-ink-dim); font-style: italic; }
+:where(#lcp-debug-diff) .lcp-diff-row > details > summary { cursor: pointer; list-style: revert; }
+:where(#lcp-debug-diff) .lcp-diff-full {
+    margin: 4px 0 6px 16px; padding: 6px 8px;
+    background: #1c1c1c; color: #ddd;
+    border-radius: 3px; font-size: 11px;
+    max-height: 300px; overflow: auto;
+    white-space: pre-wrap; word-break: break-word;
+}
+:where(#lcp-debug-diff) .lcp-diff-full-toggle { cursor: pointer; color: var(--la-ink-dim); font-size: 11px; padding: 2px 0 2px 16px; font-style: italic; }
+:where(#lcp-debug-diff) .lcp-diff-full-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-left: 16px; }
+:where(#lcp-debug-diff) .lcp-diff-full-pair .lcp-diff-full { margin-left: 0; }
+:where(#lcp-debug-diff) .lcp-diff-full-label { font-weight: bold; font-size: 11px; color: var(--la-ink-dim); padding: 2px 0; }
+:where(#lcp-debug-diff) .lcp-diff-pickers { display: flex; gap: 12px; margin-bottom: 8px; }
+:where(#lcp-debug-diff) .lcp-diff-pickers > label { flex: 1; }
+:where(#lcp-debug-diff) .lcp-diff-pickers input[type=file] { width: 100%; }
+:where(#lcp-debug-diff) .lcp-diff-actions { display: flex; gap: 6px; margin: 6px 0 10px; flex-wrap: wrap; align-items: flex-start; }
+:where(#lcp-debug-diff) .lcp-diff-output { min-height: 60px; overflow: auto; flex: 1 1 auto; }
+:where(#lcp-debug-diff) .lcp-diff-note { font-size: 11px; color: var(--la-ink-dim); margin-bottom: 4px; }
+:where(#lcp-debug-diff) .lcp-diff-error { color: #d56565; }
+
+@layer variables.base {
+    body.game .application:where(#lcp-debug-diff) {
+        --color-text-light-highlight: #f0f0e0;
+        --color-text-light-heading: #c9c7b8;
+        --color-text-light-primary: #b5b3a4;
+        --color-text-dark-primary: #191813;
+        --color-text-dark-secondary: #4b4a44;
+        --color-text-dark-header: #23221d;
+        --color-text-dark-inactive: #7a7971;
+        --color-text-hyperlink: #ff6400;
+        --color-text-selection: #f7f3e8;
+        --color-text-selection-bg: #777;
+        --color-text-primary: var(--color-text-dark-primary);
+        --color-text-emphatic: var(--color-text-dark-primary);
+        --color-text-light-0: #fff;
+        --color-text-light-1: #eee;
+        --color-text-light-2: #ddd;
+        --color-text-light-3: #ccc;
+        --color-text-light-4: #bbb;
+        --color-text-light-5: #aaa;
+        --color-text-light-6: #999;
+        --color-text-light-7: #888;
+        --color-text-dark-1: #111;
+        --color-text-dark-2: #222;
+        --color-text-dark-3: #444;
+        --color-text-dark-4: #555;
+        --color-text-dark-5: #666;
+        --color-text-dark-6: #777;
+        --color-border-light-1: #ddd;
+        --color-border-light-2: #999;
+        --color-border-dark-1: #111;
+        --color-border-dark-2: #222;
+        --color-border-dark-3: #333;
+        --color-border-dark-4: #444;
+        --color-border-dark-5: #666;
+        --color-shadow-primary: #ff0000;
+        --color-shadow-highlight: #ff6400;
+        --color-shadow-dark: #000;
+        --color-underline-inactive: #7a7971;
+        --color-underline-active: #44191A;
+        --color-underline-header: #782e22;
+        --color-border-light-highlight: #f0f0e0;
+        --color-border-light-primary: #b5b3a4;
+        --color-border-light-secondary: #c9c7b8;
+        --color-border-light-tertiary: #7a7971;
+        --color-border-dark: #000;
+        --color-border-dark-primary: #191813;
+        --color-border-dark-secondary: #23221d;
+        --color-border-dark-tertiary: #4b4a44;
+        --color-border-highlight: #ff6400;
+        --color-border-highlight-alt: #ff0000;
+        --color-bg-btn-minor-inactive: #c9c7b8;
+        --color-bg-btn-minor-active: #b5b3a4;
+        --color-select-option-bg: #dad8cc;
+        --color-checkbox-checked: #666;
+        --color-ownership-none: #5500ff;
+        --color-ownership-observer: #7a7971;
+        --color-ownership-owner: #b5b3a4;
+        --sidebar-width: 300px;
+        --sidebar-header-height: 32px;
+        --sidebar-item-height: 48px;
+        --hotbar-width: 578px;
+        --macro-size: 50px;
+        --color-blind-bg: #f5eaf5;
+        --color-blind-border: #6b476b;
+        --color-emote-bg: #f3edde;
+        --color-emote-border: #887c5d;
+        --color-whisper-bg: #e8e8ef;
+        --color-whisper-border: #545469;
+        --color-scrollbar: #782e22;
+        --color-scrollbar-track: transparent;
+        --form-field-height: 26px;
+        --font-primary: "Signika", sans-serif;
+        --line-height-12: 0.75rem;
+        --line-height-16: 1rem;
+        --line-height-20: 1.25rem;
+        --line-height-30: 1.875rem;
+        --background-parchment: url("ui/parchment.jpg") repeat;
+    }
+}
+@layer applications {
+    .application:where(#lcp-debug-diff) {
+        max-height: 100%;
+        max-width: 100%;
+        display: flex;
+        flex-flow: column;
+        justify-content: flex-start;
+        background: var(--background);
+        box-shadow: black 0px 0px 20px;
+        backdrop-filter: blur(4px);
+        border-radius: 8px;
+        z-index: var(--z-index-app);
+        transform-origin: left top;
+    }
+    .application:where(#lcp-debug-diff) {
+        --headerHeight: 30px;
+        --paddingX: 1.5rem;
+        --paddingY: 1rem;
+        position: fixed;
+        z-index: var(--z-index-window);
+        border: 2px solid var(--color-border);
+    }
+    .application:where(#lcp-debug-diff) .window-header {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 0.5rem;
+        flex: 0 0 calc(var(--headerHeight) + 0.5rem);
+        overflow: hidden;
+        padding: 0px 1rem;
+        border-bottom: 2px groove var(--color-cool-4);
+        cursor: var(--cursor-pointer);
+    }
+    .application:where(#lcp-debug-diff) .window-content {
+        display: flex;
+        flex-flow: column;
+        justify-content: flex-start;
+        padding: var(--paddingY) var(--paddingX);
+        overflow: hidden auto;
+    }
+    .application:where(#lcp-debug-diff) {
+        backdrop-filter: none;
+    }
+}
+@layer compatibility.base {
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) h4 {
+        margin: 0px 0px 0.5rem;
+        padding: 0px;
+        font-weight: normal;
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) a {
+        cursor: var(--cursor-pointer);
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) button {
+        width: 100%;
+        margin: 0px 1px;
+        background: rgba(255, 255, 240, 0.8);
+        border: 1px solid var(--color-border-light-primary);
+        border-radius: 3px;
+        font-size: var(--font-size-14);
+        line-height: 28px;
+        font-family: var(--font-primary);
+        cursor: var(--cursor-pointer);
+        color: revert;
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) button > i {
+        margin-right: 3px;
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) button > * {
+        cursor: inherit;
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) input::placeholder {
+        color: var(--color-text-dark-secondary);
+        opacity: 1;
+    }
+    body.game .application:where(#lcp-debug-diff) {
+        line-height: normal;
+        background: url("ui/denim075.png") repeat;
+        border-radius: 5px;
+        color: var(--color-text-light-highlight);
+        font-size: var(--font-size-14);
+        backdrop-filter: unset;
+    }
+    body.game .application.application:where(#lcp-debug-diff) {
+        border: unset;
+        color-scheme: var(--color-scheme);
+    }
+    body.game .application.application:where(#lcp-debug-diff) > * {
+        flex: 1 1 0%;
+    }
+    body.game .application.application:where(#lcp-debug-diff) .window-header {
+        flex: 0 0 30px;
+        padding: 0px 8px;
+        gap: 0px;
+    }
+    body.game .application.application:where(#lcp-debug-diff) .window-content {
+        background: url("ui/parchment.jpg") repeat;
+        padding: 8px;
+        color: var(--color-text-dark-primary);
+    }
+    body.game .application.application:where(#lcp-debug-diff) .window-content > * {
+        flex: 1 1 0%;
+    }
+    body.game .application.application:where(#lcp-debug-diff) :where(.window-content) .flexrow {
+        align-items: initial;
+    }
+    body.game .application.application:where(#lcp-debug-diff) .flexrow.window-header {
+        align-items: center;
+    }
+    body.game .application:where(#lcp-debug-diff) .window-resize-handle {
+        width: 20px;
+        height: 20px;
+        position: absolute;
+        bottom: -1px;
+        right: 0px;
+        background: rgb(68, 68, 68);
+        padding: 2px;
+        border: 1px solid var(--color-border-dark-1);
+        border-radius: 4px 0px 0px;
+    }
+    body.game .application:where(#lcp-debug-diff) .window-resize-handle i.fa-rotate-by {
+        --fa-rotate-angle: 45deg;
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) h4 {
+        font-family: var(--font-primary);
+        font-weight: normal;
+        line-height: unset;
+        color: inherit;
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) h4 {
+        font-size: revert;
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) ul li {
+        margin: unset;
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) button {
+        display: unset;
+        height: unset;
+        min-height: unset;
+        padding: revert;
+    }
+    body.game .application:where(#lcp-debug-diff) :where(.window-content) input[type="file"] {
+        width: revert;
+        height: revert;
+        line-height: revert;
+        padding: revert;
+        background: revert;
+        border: revert;
+        border-radius: revert;
+        outline: revert;
+        color: revert;
+    }
+}
+@layer system.lancer.overrides {
+    .application:where(#lcp-debug-diff) header.window-header {
+        color: rgb(255, 255, 255);
+    }
+}
+@layer modules {
+    body.crlngn-ui.game .application:where(#lcp-debug-diff) {
+        --color-border-highlight-alt: rgba(68,147,173,.9);
+        --color-border-highlight: rgba(68,147,173,1);
+        --color-shadow-highlight: rgba(90,120,150,.5);
+        --color-border-light-primary: rgba(90,120,150,.5);
+        --color-border-light-highlight: rgba(68,147,173,1);
+        --color-underline-header: rgba(68,147,173,1);
+        --color-underline-active: rgba(68,147,173,1);
+        --color-text-hyperlink: rgb(87,172,201);
+        --color-highlights: rgb(68,147,173);
+        --color-highlights-15: rgba(68,147,173,.15);
+        --color-highlights-25: rgba(68,147,173,.25);
+        --color-highlights-50: rgba(68,147,173,.5);
+        --color-highlights-75: rgba(68,147,173,.75);
+        --color-highlights-90: rgba(68,147,173,.9);
+        --color-scrollbar: var(--color-highlights-75);
+        --color-scrollbar-track: transparent;
+        --color-scrollbar-border: var(--color-highlights-75);
+        --color-shadow-primary: var(--color-highlights-50);
+        --toggle-active-bg-color: var(--color-highlights-50);
+        --toggle-active-border-color: var(--color-highlights-75);
+        --control-active-border-color: var(--color-highlights);
+        --color-text-accent: var(--color-highlights);
+        --color-fieldset-border: var(--color-cool-4);
+        --color-ownership-none: var(--color-secondary);
+        --color-ownership-observer: #7a7971;
+        --color-ownership-owner: #b5b3a4;
+        --color-warm-1: rgb(122,182,196);
+        --color-warm-2: rgb(78,139,158);
+        --color-warm-3: rgb(60,120,146);
+    }
+}
+#lcp-debug-diff {
+    --background-parchment: url("ui/parchment.jpg") repeat;
+    --color-bg-btn-minor-active: #b5b3a4;
+    --color-bg-btn-minor-inactive: #c9c7b8;
+    --color-blind-bg: #f5eaf5;
+    --color-blind-border: #6b476b;
+    --color-border-dark: #000;
+    --color-border-dark-1: #111;
+    --color-border-dark-2: #222;
+    --color-border-dark-3: #333;
+    --color-border-dark-4: #444;
+    --color-border-dark-5: #666;
+    --color-border-dark-primary: #191813;
+    --color-border-dark-secondary: #23221d;
+    --color-border-dark-tertiary: #4b4a44;
+    --color-border-highlight: rgba(68,147,173,1);
+    --color-border-highlight-alt: rgba(68,147,173,.9);
+    --color-border-light-1: #ddd;
+    --color-border-light-2: #999;
+    --color-border-light-highlight: rgba(68,147,173,1);
+    --color-border-light-primary: rgba(90,120,150,.5);
+    --color-border-light-secondary: #c9c7b8;
+    --color-border-light-tertiary: #7a7971;
+    --color-checkbox-checked: #666;
+    --color-emote-bg: #f3edde;
+    --color-emote-border: #887c5d;
+    --color-form-hint: #8e8e9e;
+    --color-form-hint-hover: #bbbbca;
+    --color-form-label: #bbbbca;
+    --color-form-label-hover: #e6e6ef;
+    --color-highlights: rgb(68,147,173);
+    --color-highlights-15: rgba(68,147,173,.15);
+    --color-highlights-25: rgba(68,147,173,.25);
+    --color-highlights-50: rgba(68,147,173,.5);
+    --color-highlights-75: rgba(68,147,173,.75);
+    --color-highlights-90: rgba(68,147,173,.9);
+    --color-scrollbar: rgba(68,147,173,.75);
+    --color-scrollbar-border: rgba(68,147,173,.75);
+    --color-select-option-bg: #dad8cc;
+    --color-shadow-dark: #000;
+    --color-shadow-highlight: rgba(90,120,150,.5);
+    --color-shadow-primary: rgba(68,147,173,.5);
+    --color-tabs-border: #8e8e9e;
+    --color-text-accent: rgb(68,147,173);
+    --color-text-dark-1: #111;
+    --color-text-dark-2: #222;
+    --color-text-dark-3: #444;
+    --color-text-dark-4: #555;
+    --color-text-dark-5: #666;
+    --color-text-dark-6: #777;
+    --color-text-dark-header: #23221d;
+    --color-text-dark-inactive: #7a7971;
+    --color-text-dark-primary: #191813;
+    --color-text-dark-secondary: #4b4a44;
+    --color-text-hyperlink: rgb(87,172,201);
+    --color-text-light-0: #fff;
+    --color-text-light-1: #eee;
+    --color-text-light-2: #ddd;
+    --color-text-light-3: #ccc;
+    --color-text-light-4: #bbb;
+    --color-text-light-5: #aaa;
+    --color-text-light-6: #999;
+    --color-text-light-7: #888;
+    --color-text-light-heading: #c9c7b8;
+    --color-text-light-highlight: #f0f0e0;
+    --color-text-light-primary: #b5b3a4;
+    --color-underline-active: rgba(68,147,173,1);
+    --color-underline-header: rgba(68,147,173,1);
+    --color-underline-inactive: #7a7971;
+    --color-warm-1: rgb(122,182,196);
+    --color-warm-2: rgb(78,139,158);
+    --color-warm-3: rgb(60,120,146);
+    --color-whisper-bg: #e8e8ef;
+    --color-whisper-border: #545469;
+    --control-active-border-color: rgb(68,147,173);
+    --font-primary: "Signika", sans-serif;
+    --form-field-height: 26px;
+    --headerHeight: 30px;
+    --hotbar-width: 578px;
+    --line-height-12: 0.75rem;
+    --line-height-16: 1rem;
+    --line-height-20: 1.25rem;
+    --line-height-30: 1.875rem;
+    --macro-size: 50px;
+    --paddingX: 1.5rem;
+    --paddingY: 1rem;
+    --sidebar-header-height: 32px;
+    --sidebar-item-height: 48px;
+    --toggle-active-bg-color: rgba(68,147,173,.5);
+    --toggle-active-border-color: rgba(68,147,173,.75);
+}
+</style>
+<div class="lcp-diff-pickers flex0">
+    <label>LCP A<input type="file" class="lcp-diff-a" accept=".lcp,application/zip"></label>
+    <label>LCP B<input type="file" class="lcp-diff-b" accept=".lcp,application/zip"></label>
+</div>
+<div class="lcp-diff-actions flex0">
+    <button type="button" class="lcp-diff-run" title="Diff parsed content pack (translator output)"><i class="fas fa-not-equal"></i> Compare (Parsed)</button>
+    <button type="button" class="lcp-diff-run-sim" title="Runs the real importCP through patched globals and compares what would land in the compendiums. Writes nothing."><i class="fas fa-vial"></i> Compare (Import Sim)</button>
+    <button type="button" class="lcp-diff-run-single" title="Single LCP (slot A only): diff parseContentPack output vs simulated import output. Reveals what importCP transforms or drops."><i class="fas fa-search"></i> Single (Parsed vs Sim)</button>
+    <button type="button" class="lcp-diff-log"><i class="fas fa-terminal"></i> Log to Console</button>
+    <button type="button" class="lcp-diff-export"><i class="fas fa-file-export"></i> Export Both (JSON)</button>
+</div>
+<div class="lcp-diff-output">
+    <em>Pick two LCP files, then click Compare.</em>
+</div>

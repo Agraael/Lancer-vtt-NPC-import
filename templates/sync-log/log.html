@@ -1,0 +1,21 @@
+<div class="cc-log">
+    {{> "modules/lancer-npc-import/templates/sync-log/head.html" head}}
+    <div class="cc-log-bar{{#if busy}} cc-busy{{/if}}"><span style="width: {{percent}}%"></span></div>
+    <div class="cc-log-counts">
+        <span class="cc-log-n">{{done}} / {{total}}</span>
+        <span class="cc-log-count" data-status="ok"><i class="fas fa-check"></i> {{counts.ok}}</span>
+        {{#if counts.warn}}<span class="cc-log-count" data-status="warn"><i class="fas fa-circle-exclamation"></i> {{counts.warn}}</span>{{/if}}
+        {{#if counts.fail}}<span class="cc-log-count" data-status="fail"><i class="fas fa-xmark"></i> {{counts.fail}}</span>{{/if}}
+    </div>
+    <div class="cc-log-list">{{#each entries}}
+        <div class="cc-log-entry" data-status="{{status}}">
+            <i class="cc-log-mark fas {{mark}}"></i>
+            <div class="cc-log-body">
+                <div class="cc-log-top"><span class="cc-log-name">{{name}}</span><span class="cc-log-time">{{time}}</span></div>
+                {{#if meta}}<div class="cc-log-meta">{{meta}}</div>{{/if}}
+                <div class="cc-log-result">{{result}}</div>
+                {{#each lines}}<div class="cc-log-line{{#if warn}} cc-log-warn{{/if}}">{{#if warn}}<i class="fas fa-circle-exclamation"></i>{{/if}}<span>{{text}}</span></div>{{/each}}
+            </div>
+        </div>{{/each}}</div>
+    {{#if summary}}<div class="cc-log-foot">{{summary}}</div>{{/if}}
+</div>

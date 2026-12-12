@@ -2,6 +2,7 @@ import { entityKeys, stampField } from "./compcon-push.js";
 import { findExistingMechByLid, isMechLinkedTo, actorBond } from "../pilot-import-core.js";
 import { isOrgReserve, orgFromItem, matchOrgs } from "../pilot-reserves-patch.js";
 import { trimText, sameJson, clampRank, frameLicenseId, reserveKey } from "../utils.js";
+import { randomUUID } from "../crypto-fallback.js";
 
 const SIZE_RANK = { Auxiliary: 0, Main: 1, Heavy: 2, Superheavy: 3 };
 const FOUNDRY_SIZE = { aux: "Auxiliary", auxiliary: "Auxiliary", main: "Main", heavy: "Heavy", superheavy: "Superheavy" };
@@ -9,7 +10,7 @@ const BONUS_MOUNTS = ["improved_armament", "integratedWeapon", "superheavy_mount
 
 function _uuid()
 {
-    return crypto.randomUUID();
+    return randomUUID();
 }
 
 function _number(value)

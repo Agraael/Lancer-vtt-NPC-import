@@ -1,0 +1,23 @@
+<div class="lancer-dialog-base">
+    <div class="lancer-dialog-header">
+        <div class="lancer-dialog-title">PICK TARGET // ACTOR MAPPING</div>
+        <div class="lancer-dialog-subtitle">Choose target actors for {{npcs.length}} NPC(s)</div>
+    </div>
+    <div class="mapping-list">
+        {{#each npcs}}
+        <div class="mapping-item" data-index="{{@index}}">
+            <div class="mapping-item-header">{{name}}</div>
+            <div class="mapping-item-controls">
+                <select class="target-select" data-index="{{@index}}">
+                    <option value="new">── Create New ──</option>
+                    {{#each @root.actors}}<option value="{{id}}">{{label}}</option>{{/each}}
+                </select>
+                <div class="keep-name-toggle" data-index="{{@index}}">
+                    <i class="fas fa-times"></i>
+                    <span>Keep existing actor name</span>
+                </div>
+            </div>
+        </div>
+        {{/each}}
+    </div>
+</div>

@@ -6,6 +6,7 @@ export const ACTION_KIND_NAMES = { reaction: "Reaction", quick: "Quick action", 
 export const DEFENSE_SUBJECT_NAMES = { kinetic: "Kinetic", energy: "Energy", explosive: "Explosive", heat: "Heat", burn: "Burn", all: "all damage" };
 
 const ACTION_ICONS = { reaction: "cci cci-reaction", quick: "mdi mdi-hexagon-slice-3", full: "mdi mdi-hexagon-slice-6" };
+const BONUS_ID_ALIASES = { heatcap: "heat_cap" };
 const SKILL_NAMES = { hull: "Hull", agility: "Agility", systems: "Systems", engineering: "Engineering" };
 const COMPANION_STATS = { hp: "HP", size: "size", charges: "charges", armor: "Armor", evasion: "Evasion", edef: "E-Defense", heatcap: "Heat Capacity", repcap: "Repair Capacity", sensor_range: "Sensor Range", tech_attack: "Tech Attack", save: "Save Target", speed: "Speed" };
 
@@ -119,7 +120,7 @@ export function bonusCategoryOf(id)
 
 export function bonusModeOf(bonus)
 {
-    if (bonus?.overwrite && bonus?.replace)
+    if (bonus?.override === true || (bonus?.overwrite && bonus?.replace))
         return "final";
     if (bonus?.replace)
         return "replace";
@@ -176,7 +177,7 @@ function choiceChip(bonus)
 
 export function bonusValueChip(bonus)
 {
-    const info = BONUS_INFO[bonus?.id];
+    const info = BONUS_INFO[bonus?.id] ?? BONUS_INFO[BONUS_ID_ALIASES[bonus?.id]];
     const label = info?.label ?? String(bonus?.id ?? "").replaceAll("_", " ");
     const tip = escapeHtml(info?.desc ?? "");
     if (info?.choices && hasValue(bonus.val))

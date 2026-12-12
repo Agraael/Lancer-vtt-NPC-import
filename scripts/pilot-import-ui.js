@@ -16,6 +16,7 @@ import { setRunMark } from "./sync-log.js";
 import { mechArt, actorArt } from "./frame-art.js";
 import { isOrgReserve, orgFromItem, orgLabel } from "./pilot-reserves-patch.js";
 import { escapeHtml, trimText, MODULE_ID, actorLock, LOCK_TIPS } from "./utils.js";
+import { renderNpciTemplateSync } from "./npci-templates.js";
 
 const STATUS_LABELS = { loss: "Loses progress", mod: "Changed", new: "New", ok: "Up to date" };
 const WORDS = {
@@ -119,7 +120,7 @@ function _knownImg(known, lid)
 
 function _pan(html)
 {
-    return `<span class="cc-clip"><span class="cc-pan">${html}</span></span>`;
+    return renderNpciTemplateSync("parts/pan.html", { html });
 }
 
 function _bindPan($root)
@@ -210,9 +211,7 @@ function _initials(name)
 
 function _portrait(url, name, cls = "")
 {
-    return url
-        ? `<img class="cc-pt ${cls}" src="${escapeHtml(url)}" alt="">`
-        : `<span class="cc-pt cc-pt-initials ${cls}">${escapeHtml(_initials(name))}</span>`;
+    return renderNpciTemplateSync("parts/portrait.html", { url, cls, initials: _initials(name) });
 }
 
 function _pilotPortrait(json, actor)
@@ -252,18 +251,10 @@ function _mirror(change)
 
 function _changesTable(changes, exporting = false)
 {
-    return `
-        <table class="cc-changes">
-            <thead><tr><th>Field</th><th>${exporting ? "Comp/Con" : "Foundry"}</th><th>${exporting ? "Foundry" : "Comp/Con"}</th><th></th></tr></thead>
-            <tbody>${changes.map(change => `
-                <tr>
-                    <td>${escapeHtml(change.field)}</td>
-                    <td>${escapeHtml(change.world || "none")}</td>
-                    <td>${escapeHtml(change.cloud || "none")}</td>
-                    <td class="cc-effect cc-effect-${_effectKind(change)}">${escapeHtml(_effectLabel(change))}</td>
-                </tr>`).join("")}
-            </tbody>
-        </table>`;
+    return renderNpciTemplateSync("parts/changes-table.html", {
+        exporting,
+        rows: changes.map(change => ({ field: change.field, world: change.world || "none", cloud: change.cloud || "none", kind: _effectKind(change), effect: _effectLabel(change) }))
+    });
 }
 
 function _effectLabel(change)
@@ -344,9 +335,12 @@ function _missingMark(known, lid, tip = MISSING_TIP)
 function _chip(known, lid, cls, title, body, directUuid = null)
 {
     const uuid = directUuid || (lid ? known?.get?.(lid) : null);
-    const classes = [cls, uuid ? "cc-open-sheet" : ""].filter(Boolean).join(" ");
-    const tip = [title, uuid ? "Click to open." : ""].filter(Boolean).join(" ");
-    return `<span${classes ? ` class="${classes}"` : ""}${uuid ? ` data-uuid="${escapeHtml(uuid)}"` : ""}${tip ? ` title="${escapeHtml(tip)}"` : ""}>${body}</span>`;
+    return renderNpciTemplateSync("parts/chip.html", {
+        classes: [cls, uuid ? "cc-open-sheet" : ""].filter(Boolean).join(" "),
+        uuid,
+        tip: [title, uuid ? "Click to open." : ""].filter(Boolean).join(" "),
+        body
+    });
 }
 
 function _diffChips(label, items, field, changes, known, { tip = MISSING_TIP, icon = "", ranked = false, words = WORDS.import } = {})
@@ -354,11 +348,7 @@ function _diffChips(label, items, field, changes, known, { tip = MISSING_TIP, ic
     const chips = _diffChipList(items, field, changes, known, { tip, ranked, words });
     if (!chips.length)
         return "";
-    return `
-        <div class="cc-sec">
-            <h5>${icon}${label}</h5>
-            <div class="cc-chips">${chips.join("")}</div>
-        </div>`;
+    return renderNpciTemplateSync("parts/diff-chips.html", { icon, label, chips: chips.join("") });
 }
 
 function _diffChipList(items, field, changes, known, { tip = MISSING_TIP, ranked = false, words = WORDS.import } = {})
@@ -442,33 +432,22 @@ function _bondSection(view, changes, known, words = WORDS.import)
     const was = field =>
     {
         const change = changes.find(entry => entry.field === field);
-        return change ? `<em>was ${escapeHtml(change.world)}</em>` : "";
+        return change ? { text: change.world } : null;
     };
-    const stats = bondId
-        ? `<div class="cc-stats"><span><i>XP</i> ${escapeHtml(view.xp)}/8${was("Bond XP")}</span><span><i>Stress</i> ${escapeHtml(view.stress)}/${escapeHtml(view.maxStress)}${was("Bond stress")}</span></div>`
-        : "";
-    const answers = view.answers;
-    const powers = view.powers;
-    const clocks = (list, field) => _diffChipList(list, field, changes, known, { words });
-    const row = (label, content) => content ? `
-        <div class="cc-lrow">
-            <span class="cc-mount-type"><span class="cc-mount-name">${_pan(label)}</span></span>
-            <div class="cc-lcell">${content}</div>
-        </div>` : "";
-    const chipRow = chips => chips.length ? `<div class="cc-chips">${chips.join("")}</div>` : "";
-    const text = value => value ? `<div class="cc-bond-text">${escapeHtml(value)}</div>` : "";
-    return `
-        <div class="cc-sec">
-            <h5>${_icon(ICON.bond)}Bond</h5>
-            <div class="cc-loadout">
-                ${row("Bond", `${chipRow(bondChips)}${stats}`)}
-                ${row("Ideal", text(view.ideal))}
-                ${row("Answers", answers.map(text).join(""))}
-                ${row("Powers", chipRow(_diffChipList(powers, "Bond power", changes, known, { words })))}
-                ${row("Burdens", chipRow(clocks(view.burdens, "Burden")))}
-                ${row("Clocks", chipRow(clocks(view.clocks, "Clock")))}
-            </div>
-        </div>`;
+    const stats = bondId ? { xp: view.xp, stress: view.stress, maxStress: view.maxStress, xpWas: was("Bond XP"), stressWas: was("Bond stress") } : null;
+    const chips = (list, field) => _diffChipList(list, field, changes, known, { words }).join("");
+    const bondChipsHtml = bondChips.join("");
+    return renderNpciTemplateSync("pilot/bond.html", {
+        icon: _icon(ICON.bond),
+        bondRow: !!(bondChipsHtml || stats),
+        bondChips: bondChipsHtml,
+        stats,
+        ideal: view.ideal,
+        answers: view.answers,
+        powers: chips(view.powers, "Bond power"),
+        burdens: chips(view.burdens, "Burden"),
+        clocks: chips(view.clocks, "Clock")
+    });
 }
 
 function _pilotItems(pilot, known)
@@ -566,20 +545,16 @@ function _pilotRow(entry, exporting = false)
 {
     const { pilot, index } = entry;
     const statusKey = exporting ? entry.exportStatusKey : entry.statusKey;
-    const frames = _frameNames(pilot);
     const name = exporting ? entry.actor?.name || pilot.name : pilot.name;
-    const level = exporting ? entry.actor?.system?.level ?? pilot.level : pilot.level;
-    return `
-        <div class="lancer-list-item cc-row" data-index="${index}" data-st="${statusKey}" tabindex="0">
-            <span class="cc-stripe"></span>
-            <input type="checkbox" class="pilot-checkbox" data-index="${index}">
-            ${_portrait(_pilotPortrait(pilot.json, entry.actor), name)}
-            <div class="cc-row-text">
-                <div class="cc-row-name">${escapeHtml(name)}</div>
-                <div class="cc-row-sub">LL${escapeHtml(level)} · ${escapeHtml(frames.join(", ") || "No mechs")}</div>
-            </div>
-            <span class="cc-dot" data-st="${statusKey}" title="${STATUS_LABELS[statusKey]}"></span>
-        </div>`;
+    return {
+        index,
+        statusKey,
+        statusLabel: STATUS_LABELS[statusKey],
+        portrait: _portrait(_pilotPortrait(pilot.json, entry.actor), name),
+        name,
+        level: exporting ? entry.actor?.system?.level ?? pilot.level : pilot.level,
+        frames: _frameNames(pilot).join(", ") || "No mechs"
+    };
 }
 
 function _mechStats(mech)
@@ -647,12 +622,7 @@ function _worldWeaponType(item)
 
 function _weaponLine(weaponChip, modChips)
 {
-    const mods = modChips.filter(Boolean);
-    return `
-        <div class="cc-weapon">
-            ${weaponChip}
-            ${mods.length ? `<div class="cc-weapon-mods">${mods.join("")}</div>` : ""}
-        </div>`;
+    return renderNpciTemplateSync("pilot/weapon-line.html", { weapon: weaponChip, mods: modChips.filter(Boolean).join("") });
 }
 
 function _worldMounts(actor)
@@ -759,16 +729,12 @@ function _weaponLoadout(mech, known, actor, exporting = false)
     if (!pairs.length)
         return "";
 
-    const rows = pairs.map(pair => `
-        <div class="cc-lrow">
-            <span class="cc-mount-type">${_sizeMark(pair.label)}<span class="cc-mount-name">${_pan(escapeHtml(pair.label))}</span></span>
-            <div class="cc-lcell">${_mergedSlots(pair.world?.slots || [], pair.cloud?.slots || [], known, !!actor, exporting).join("")}</div>
-        </div>`);
-    return `
-        <div class="cc-sec">
-            <h5>${_icon(ICON.weapon)}Weapons</h5>
-            <div class="cc-loadout">${rows.join("")}</div>
-        </div>`;
+    const rows = pairs.map(pair => ({
+        size: _sizeMark(pair.label),
+        pan: _pan(escapeHtml(pair.label)),
+        lines: _mergedSlots(pair.world?.slots || [], pair.cloud?.slots || [], known, !!actor, exporting).join("")
+    }));
+    return renderNpciTemplateSync("pilot/weapons.html", { icon: _icon(ICON.weapon), rows });
 }
 
 function _systemLoadout(mech, known, actor, exporting = false)
@@ -802,11 +768,7 @@ function _systemLoadout(mech, known, actor, exporting = false)
                 chips.push(_worldChip(item, false, _itemIcon(item.img)));
         }
     }
-    return `
-        <div class="cc-sec">
-            <h5>${_icon(ICON.system)}Systems</h5>
-            <div class="cc-chips">${chips.join("")}</div>
-        </div>`;
+    return renderNpciTemplateSync("parts/diff-chips.html", { icon: _icon(ICON.system), label: "Systems", chips: chips.join("") });
 }
 
 function _mechMissing(mech, known)
@@ -832,8 +794,6 @@ function _mechCard(mech, result, mechIndex, checked, moves, open, known, exporti
     const changeCount = result.changes?.length || 0;
     const missing = exporting ? 0 : _mechMissing(mech, known);
     const summaryParts = [_plural(weapons, "weapon"), _plural(systems, "system"), changeCount ? _plural(changeCount, "change") : "no changes"];
-    const summary = escapeHtml(summaryParts.join(" · "))
-        + (missing ? ` · <span class="cc-missing-text" title="${MISSING_TIP}"><i class="fas fa-circle-exclamation"></i> ${missing} not in compendium</span>` : "");
     let pickTitle = result.existing ? "Update this mech from Comp/Con. Unticked, it stays as it is." : "Create this mech from Comp/Con";
     if (exporting)
         pickTitle = result.existing ? "Update this mech in Comp/Con. Unticked, it stays as it is." : "Not in Foundry. It stays as it is in Comp/Con.";
@@ -841,41 +801,34 @@ function _mechCard(mech, result, mechIndex, checked, moves, open, known, exporti
         pickTitle = LOCK_TIPS[lock];
     const words = exporting ? WORDS.export : WORDS.import;
 
-    const statLine = _mechStats(mech)
-        .map(([label, value, icon]) => `<span>${icon}<i>${label}</i> ${escapeHtml(value)}</span>`)
-        .join("");
     const mechChanges = (result.changes || []).map(change => exporting ? _mirror(change) : change);
     const headline = mechChanges.filter(change => !MECH_ITEM_FIELDS.includes(change.field));
-    const details = `
-        <div class="cc-mech-fold">
-            <div class="cc-mech-clip">
-                <div class="cc-mech-body">
-                    ${statLine ? `<div class="cc-stats">${statLine}</div>` : ""}
-                    ${headline.length ? `<div class="cc-mech-changes"><h5>${words.changes}</h5>${_changesTable(headline, exporting)}</div>` : ""}
-                    ${_weaponLoadout(mech, known, result.existing, exporting)}
-                    ${_systemLoadout(mech, known, result.existing, exporting)}
-                </div>
-            </div>
-        </div>`;
 
-    return `
-        <div class="lancer-list-item cc-mech${open ? " cc-open" : ""}" data-st="${statusKey}">
-            <span class="cc-stripe"></span>
-            <label class="cc-mech-pick" title="${pickTitle}">
-                <input type="checkbox" class="mech-checkbox" data-mech="${mechIndex}"${checked ? " checked" : ""}${lock || (exporting && !result.existing) ? " disabled" : ""}>
-                <span>${exporting ? "Export" : "Import"}</span>
-            </label>
-            <span class="cc-art cc-mech-toggle" data-mech="${mechIndex}">${art ? `<img src="${escapeHtml(art)}" alt="">` : `<i class="cci cci-frame"></i>`}</span>
-            <div class="cc-mech-text cc-mech-toggle" data-mech="${mechIndex}">
-                <div class="cc-mech-name">${escapeHtml(mech.name || `Mech ${mechIndex + 1}`)}</div>
-                <div class="cc-mech-frame">${_icon(ICON.frame)}${_chip(known, mech.frame || mech.frameData?.id, "", "", escapeHtml(_frameLabel(mech)))}${_missingMark(known, mech.frame || mech.frameData?.id)}</div>
-                <div class="cc-mech-sum">${summary}</div>
-            </div>
-            ${lock ? `<span class="cc-pill" data-st="lock" title="${escapeHtml(LOCK_TIPS[lock])}">${escapeHtml(lock)}</span>` : `<span class="cc-pill" data-st="${statusKey}">${STATUS_LABELS[statusKey]}</span>`}
-            <i class="fas fa-chevron-down cc-caret cc-mech-toggle" data-mech="${mechIndex}"></i>
-            ${moves ? `<div class="cc-mech-note">Moves from ${escapeHtml(moves)} to the new copy if ticked.</div>` : ""}
-            ${details}
-        </div>`;
+    return renderNpciTemplateSync("pilot/mech.html", {
+        open,
+        statusKey,
+        statusLabel: STATUS_LABELS[statusKey],
+        pickTitle,
+        index: mechIndex,
+        checked,
+        disabled: !!lock || (exporting && !result.existing),
+        exporting,
+        art,
+        name: mech.name || `Mech ${mechIndex + 1}`,
+        frameIcon: _icon(ICON.frame),
+        frameChip: _chip(known, mech.frame || mech.frameData?.id, "", "", escapeHtml(_frameLabel(mech))),
+        frameMark: _missingMark(known, mech.frame || mech.frameData?.id),
+        summary: summaryParts.join(" · "),
+        missing,
+        missingTip: MISSING_TIP,
+        lock,
+        lockTip: lock ? LOCK_TIPS[lock] : "",
+        moves,
+        stats: _mechStats(mech).map(([label, value, icon]) => ({ label, value, icon })),
+        headline: headline.length ? { title: words.changes, table: _changesTable(headline, exporting) } : null,
+        weapons: _weaponLoadout(mech, known, result.existing, exporting),
+        systems: _systemLoadout(mech, known, result.existing, exporting)
+    });
 }
 
 function _dossier(entry, options)
@@ -894,55 +847,26 @@ function _dossier(entry, options)
     const name = exporting ? actor?.name || pilot.name : pilot.name;
     const callsign = exporting ? actor?.system?.callsign || "" : pilot.callsign;
     const level = exporting ? actor?.system?.level ?? pilot.level : pilot.level;
-    const tags = [`<span class="cc-tag cc-tag-ll">LL${escapeHtml(level)}</span>`];
-    const status = _statusText(json.status);
-    if (status)
-        tags.push(`<span class="cc-tag">${escapeHtml(status)}</span>`);
-    const player = _playerName(json);
-    if (player)
-        tags.push(`<span class="cc-tag">Player: ${escapeHtml(player)}</span>`);
-    tags.push(`<span class="cc-pill" data-st="${statusKey}">${STATUS_LABELS[statusKey]}${cmp.count > 1 ? ` ×${cmp.count}` : ""}</span>`);
-    if (options.pilotLock)
-        tags.push(`<span class="cc-pill" data-st="lock">${escapeHtml(options.pilotLock)}</span>`);
-
     const skills = Array.isArray(json.mechSkills) ? json.mechSkills : [];
     const hase = HASE.map(([field, label, key], i) =>
     {
         const change = changes.find(item => item.field === field);
-        const was = change ? `<em>was ${escapeHtml(change.world)}</em>` : "";
-        const value = exporting ? actor?.system?.[key] ?? 0 : skills[i] ?? 0;
-        return `<span${change ? ` class="cc-stat-changed"` : ""}><b class="cc-stat-lab">${_icon(ICON[key])}${label}</b>${escapeHtml(value)}${was}</span>`;
-    }).join("");
+        return { changed: !!change, icon: _icon(ICON[key]), label, value: exporting ? actor?.system?.[key] ?? 0 : skills[i] ?? 0, was: change?.world };
+    });
 
-    let body = options.pilotLock ? `<div class="cc-info" data-st="lock"><i class="fas fa-lock"></i> ${escapeHtml(LOCK_TIPS[options.pilotLock])}</div>` : "";
-    const warnings = [];
     const levelDown = changes.find(change => change.field === "Level" && change.effect === "down");
+    let warning = null;
     if (levelDown && exporting)
-        warnings.push(`<b>Foundry is behind Comp/Con.</b> Comp/Con has LL${escapeHtml(levelDown.world)}, Foundry has LL${escapeHtml(levelDown.cloud)}. Exporting sets Comp/Con back to LL${escapeHtml(levelDown.cloud)}.`);
+        warning = { title: "Foundry is behind Comp/Con.", text: `Comp/Con has LL${levelDown.world}, Foundry has LL${levelDown.cloud}. Exporting sets Comp/Con back to LL${levelDown.cloud}.` };
     else if (levelDown)
-        warnings.push(`<b>Comp/Con is behind Foundry.</b> Foundry has LL${escapeHtml(levelDown.world)}, Comp/Con has LL${escapeHtml(levelDown.cloud)}. Importing sets this pilot back to LL${escapeHtml(levelDown.cloud)}.`);
-    if (warnings.length)
-    {
-        body += `
-            <div class="cc-warn">
-                <i class="fas fa-exclamation-triangle"></i>
-                <div>${warnings.map(line => `<div>${line}</div>`).join("")}</div>
-            </div>`;
-    }
-    if (exporting && cmp.status === "synced")
-        body += `<div class="cc-info" data-st="ok">No changes. Nothing to export.</div>`;
-    else if (copy)
-        body += `<div class="cc-info" data-st="new">Update is off. Creates a second copy of this pilot. The Foundry pilot is left as is.</div>`;
-    else if (cmp.status === "new")
-        body += `<div class="cc-info" data-st="new">Creates the pilot${pilot.mechs?.length ? ` and ${pilot.mechs.length} mech${pilot.mechs.length > 1 ? "s" : ""}` : ""}.</div>`;
-    else if (cmp.status === "synced")
-        body += `<div class="cc-info" data-st="ok">No build changes. Importing refills HP, structure, stress and repairs and clears heat.</div>`;
+        warning = { title: "Comp/Con is behind Foundry.", text: `Foundry has LL${levelDown.world}, Comp/Con has LL${levelDown.cloud}. Importing sets this pilot back to LL${levelDown.cloud}.` };
+
+    const exportOk = exporting && cmp.status === "synced";
+    const createText = !exportOk && !copy && cmp.status === "new"
+        ? `Creates the pilot${pilot.mechs?.length ? ` and ${pilot.mechs.length} mech${pilot.mechs.length > 1 ? "s" : ""}` : ""}.`
+        : "";
     const plan = _planText(pilot, pilotPicked, mechPicked);
-    if (plan)
-        body += `<div class="cc-plan"><i class="fas ${words.icon}"></i><span>${escapeHtml(plan)}</span></div>`;
     const headline = changes.filter(change => !ITEM_FIELDS.includes(change.field));
-    if (headline.length)
-        body += `<div class="cc-sec"><h5>${words.changes}</h5>${_changesTable(headline, exporting)}</div>`;
 
     const known = exporting ? null : options.known;
     const items = exporting ? _actorPilotItems(actor) : _pilotItems(pilot, known);
@@ -951,11 +875,9 @@ function _dossier(entry, options)
         ? allItems.filter(item => item.lid && !known.has(item.lid)).length
             + (pilot.mechs || []).reduce((total, mech) => total + _mechMissing(mech || {}, known), 0)
         : 0;
-    if (missing)
-        body += `<div class="cc-info cc-info-missing"><i class="fas fa-circle-exclamation cc-missing"></i> ${_plural(missing, "item")} not in your compendiums or world items (missing LCP?). The import builds ${missing === 1 ? "it" : "them"} from the Comp/Con data.</div>`;
 
     const bondView = exporting ? _actorBondView(actor) : _cloudBondView(pilot);
-    body += _diffChips("Talents", items.talents, "Talent", changes, known, { icon: _icon(ICON.talent), ranked: true, words })
+    const sections = _diffChips("Talents", items.talents, "Talent", changes, known, { icon: _icon(ICON.talent), ranked: true, words })
         + _diffChips("Licenses", items.licenses, "License", changes, known, { words })
         + _diffChips("Skill triggers", items.skills, "Skill", changes, known, { icon: _icon(ICON.skills), words })
         + _diffChips("Core bonuses", items.coreBonuses, "Core bonus", changes, known, { icon: _icon(ICON.coreBonus), words })
@@ -969,24 +891,35 @@ function _dossier(entry, options)
         const moves = copy && result.existing ? (entry.actor?.name || "the Foundry pilot") : "";
         return _mechCard(pilot.mechs[mechIndex] || {}, result, mechIndex, mechPicked.has(mechIndex), moves, options.openMechs.has(mechIndex), options.known, exporting, options.mechLock(mechIndex));
     }).join("");
-    body += `<div class="cc-sec"><h5>Mechs</h5>${mechs || `<div class="cc-info">No mechs in this save.</div>`}</div>`;
 
-    return `
-        <div class="cc-top">
-            ${_portrait(_pilotPortrait(json, entry.actor), name, "cc-pt-lg")}
-            <div class="cc-id">
-                <h4>${escapeHtml(name)}</h4>
-                ${callsign ? `<div class="cc-callsign">"${escapeHtml(callsign)}"</div>` : ""}
-                <div class="cc-tags">${tags.join("")}</div>
-            </div>
-        </div>
-        <div class="cc-hase">${hase}</div>
-        ${body}`;
+    return renderNpciTemplateSync("pilot/dossier.html", {
+        portrait: _portrait(_pilotPortrait(json, entry.actor), name, "cc-pt-lg"),
+        name,
+        callsign,
+        level,
+        status: _statusText(json.status),
+        player: _playerName(json),
+        statusKey,
+        statusLabel: `${STATUS_LABELS[statusKey]}${cmp.count > 1 ? ` ×${cmp.count}` : ""}`,
+        pilotLock: options.pilotLock,
+        lockTip: options.pilotLock ? LOCK_TIPS[options.pilotLock] : "",
+        hase,
+        warning,
+        exportOk,
+        copy: !exportOk && copy,
+        createText,
+        synced: !exportOk && !copy && cmp.status === "synced",
+        plan: plan ? { icon: words.icon, text: plan } : null,
+        headline: headline.length ? { title: words.changes, table: _changesTable(headline, exporting) } : null,
+        missing: missing ? { text: _plural(missing, "item"), pronoun: missing === 1 ? "it" : "them" } : null,
+        sections,
+        mechs
+    });
 }
 
 function _filterChips(filters, labels)
 {
-    return filters.map(key => `<button type="button" class="cc-chip${key === "all" ? " active" : ""}" data-filter="${key}"${key === "all" ? "" : ` data-st="${key}"`}>${key === "all" ? "" : `<span class="cc-dot" data-st="${key}"></span>`}${labels[key]} <span class="cc-count"></span></button>`).join("");
+    return renderNpciTemplateSync("parts/filter-chips.html", { chips: filters.map(key => ({ key, all: key === "all", label: labels[key] })) });
 }
 
 export function buildPilotSelectionPanel(pilots, knownLids = null)
@@ -1019,27 +952,7 @@ export function buildPilotSelectionPanel(pilots, knownLids = null)
     };
 
     const chipLabels = { all: "All", ...STATUS_LABELS };
-    const html = `
-        <div class="pilot-panel cc-panel">
-            <div class="cc-toolbar">
-                <label class="cc-search">
-                    <i class="fas fa-search"></i>
-                    <input type="text" id="pilot-search" placeholder="Search name, callsign, frame" autocomplete="off">
-                </label>
-                ${_filterChips(FILTERS, chipLabels)}
-            </div>
-            <div class="cc-body">
-                <div class="cc-list pilot-list">${_listHtml()}</div>
-                <div class="lancer-list-item cc-detail"><div class="cc-detail-scroll"></div></div>
-            </div>
-            <div class="cc-foot">
-                <label class="cc-update"><input type="checkbox" id="pilot-update-existing" checked> Update pilots already in Foundry</label>
-                <a class="cc-link" data-action="select-shown">Select shown</a>
-                <a class="cc-link" data-action="clear">Clear</a>
-                <span class="cc-summary"></span>
-            </div>
-        </div>
-    `;
+    const html = renderNpciTemplateSync("pilot/panel.html", { filterChips: _filterChips(FILTERS, chipLabels), listHtml: _listHtml() });
 
     function _exporting()
     {
@@ -1122,8 +1035,7 @@ export function buildPilotSelectionPanel(pilots, knownLids = null)
 
     function _listHtml()
     {
-        const rows = entries.filter(_inMode).map(entry => _pilotRow(entry, _exporting())).join("");
-        return `${rows}<div class="cc-empty lancer-hidden">No pilots match.</div>`;
+        return renderNpciTemplateSync("pilot/list.html", { rows: entries.filter(_inMode).map(entry => _pilotRow(entry, _exporting())) });
     }
 
     function summary()
@@ -1152,7 +1064,7 @@ export function buildPilotSelectionPanel(pilots, knownLids = null)
             const entry = entries.find(item => item.index === state.focus);
             $detail.html(entry
                 ? _dossier(entry, { pilots: state.pilots, mechs: state.mechs, update: state.update, mode: state.mode, openMechs: state.openMechs.get(entry.index) || new Set(), known: knownLids, pilotLock: _pilotLock(entry), mechLock: mechIndex => _mechLock(entry, mechIndex) })
-                : `<div class="cc-info">No pilot selected.</div>`);
+                : renderNpciTemplateSync("pilot/no-selection.html"));
             if (shownFocus !== state.focus)
             {
                 $detail.scrollTop(0);
@@ -1193,7 +1105,7 @@ export function buildPilotSelectionPanel(pilots, knownLids = null)
             const parts = info.count
                 ? [_plural(info.pilots, "pilot"), `${info.created} new`, _plural(info.updated, "update"), _plural(info.mechs, "mech")]
                 : ["Nothing selected"];
-            $root.find(".cc-summary").html(`${escapeHtml(parts.join(" · "))}${info.losers ? ` <b class="cc-down">▼ ${info.losers} lose${info.losers === 1 ? "s" : ""} progress</b>` : ""}`);
+            $root.find(".cc-summary").html(renderNpciTemplateSync("pilot/summary.html", { text: parts.join(" · "), losers: info.losers, one: info.losers === 1 }));
             if (typeof onChange === "function")
                 onChange(info);
         }

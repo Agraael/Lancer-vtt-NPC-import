@@ -1,0 +1,1 @@
+{{#*inline "opt"}}<option value="{{key}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/inline}}{{#each parts}}{{#if group}}<optgroup label="{{group}}">{{#each options}}{{> opt}}{{/each}}</optgroup>{{else}}{{> opt}}{{/if}}{{/each}}

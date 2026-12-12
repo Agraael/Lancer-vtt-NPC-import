@@ -1,0 +1,23 @@
+<div class="cc-top">
+    {{{portrait}}}
+    <div class="cc-id">
+        <h4>{{name}}</h4>
+        <div class="cc-mech-frame">{{#if classChip}}{{{classChip}}}{{else}}No class{{/if}}{{#if role}} · {{role}}{{/if}}</div>
+        <div class="cc-tags"><span class="cc-tag cc-tag-ll">{{{tierIcon}}}{{tierLabel}}</span>{{#if customStats}}<span class="cc-tag">Custom stats</span>{{/if}}{{#if tag}}<span class="cc-tag">{{tag}}</span>{{/if}}<span class="cc-pill" data-st="{{statusKey}}">{{statusLabel}}</span></div>
+    </div>
+</div>
+{{#if grid.length}}<div class="cc-hase cc-npc-stats">{{#each grid}}<span{{#if changed}} class="cc-stat-changed"{{/if}}><b class="cc-stat-lab">{{{icon}}}{{label}}</b>{{value}}{{#if changed}}<em>was {{was}}</em>{{/if}}</span>{{/each}}</div>{{/if}}
+{{#if classMissing}}<div class="cc-warn"><i class="fas fa-exclamation-triangle"></i><div><b>Class not found.</b> {{classMissing}} is not in your compendiums (missing LCP?). The import cannot build this NPC.</div></div>{{/if}}
+{{#if missing}}<div class="cc-info cc-info-missing"><i class="fas fa-circle-exclamation cc-missing"></i> {{missing.text}} not in your compendiums or world items (missing LCP?). The import skips {{missing.pronoun}}.</div>{{/if}}
+{{#if dupe}}<div class="cc-warn cc-warn-dupe"><i class="fas fa-clone"></i><div>Listed twice in Comp/Con. Both entries import into the same actors, pick one.</div></div>{{/if}}
+{{#if exportOk}}<div class="cc-info" data-st="ok">No changes. Nothing to export.</div>{{/if}}
+{{#if replace}}<div class="cc-info" data-st="mod">Imports into <b>{{replace.name}}</b>{{#if replace.keepName}} and keeps its name{{/if}}. <a class="cc-link" data-action="cancel-replace">Cancel</a></div>{{/if}}
+{{#if isNew}}<div class="cc-info" data-st="new">Not in Foundry. Creates a new NPC.</div>{{/if}}
+{{{unlink}}}
+{{#if ok}}<div class="cc-info" data-st="ok">No changes.</div>{{/if}}
+{{#if plan}}<div class="cc-plan"><i class="fas {{plan.icon}}"></i><span>{{plan.text}}</span></div>{{/if}}
+{{#if retarget}}<div class="cc-alt"><a class="cc-link" data-action="retarget">Import into another actor…</a></div>{{/if}}
+{{#if headline}}<div class="cc-sec"><h5>{{headline.title}}</h5>{{{headline.table}}}</div>{{/if}}
+{{{copies}}}
+{{{templates}}}
+{{{features}}}

@@ -1,0 +1,32 @@
+<div class="lancer-dialog-base">
+    <div class="lancer-dialog-header">
+        <div class="lancer-dialog-title">FILE IMPORT // OPTIONS</div>
+        <div class="lancer-dialog-subtitle">Choose import and scaling options</div>
+    </div>
+    <div class="npci-files-toggles">
+        <div class="lancer-toggle-card active" data-setting="update-existing" id="update-existing-card">
+            <div class="lancer-toggle-card-icon"><i class="fas fa-check"></i></div>
+            <div class="lancer-toggle-card-text">Update existing NPCs (keep token image & settings)</div>
+            <input type="hidden" id="update-existing-files" value="true">
+        </div>
+        <div class="lancer-toggle-card" data-setting="manual-replace" id="manual-replace-card" title="Pick which actor each NPC overwrites instead of matching by LID. Optionally keep the actor's name.">
+            <div class="lancer-toggle-card-icon"><i class="fas fa-times"></i></div>
+            <div class="lancer-toggle-card-text">Pick target actor per NPC</div>
+            <input type="hidden" id="manual-replace-files" value="false">
+        </div>
+    </div>
+    <div class="lancer-section-title">Custom Tier Scaling Mode:</div>
+    <div class="lancer-scaling-cards npci-files-scaling">
+        <div class="lancer-scaling-card selected" data-mode="scaled">
+            <div class="lancer-scaling-card-icon"><i class="cci cci-accuracy"></i></div>
+            <div class="lancer-scaling-card-name">Scaled</div>
+            <div class="lancer-scaling-card-desc">Keep tier increments</div>
+        </div>
+        <div class="lancer-scaling-card" data-mode="flat">
+            <div class="lancer-scaling-card-icon"><i class="cci cci-difficulty"></i></div>
+            <div class="lancer-scaling-card-name">Flat</div>
+            <div class="lancer-scaling-card-desc">Same stats all tiers</div>
+        </div>
+    </div>
+    <input type="hidden" id="custom-tier-mode" value="scaled">
+</div>

@@ -1,0 +1,16 @@
+<div class="lancer-dialog-header">
+    <h2 class="lancer-dialog-title">Update Available</h2>
+    <p class="lancer-dialog-subtitle">{{title}}</p>
+</div>
+<div class="form-group npci-update-body">
+    <p>A new version of <b>{{title}}</b> is available: <span class="lancer-text-red">v{{newVersion}}</span> (Current: v{{version}})</p>
+    <p>You can update it via the Foundry VTT Module Manager.</p>
+</div>
+{{#if notes}}
+<div class="lancer-action-buttons npci-update-notes-head">
+    <span class="lancer-section-title">RELEASE NOTES</span>
+</div>
+<div class="form-group lancer-item-details npci-update-notes">
+    {{{notes}}}
+</div>
+{{/if}}

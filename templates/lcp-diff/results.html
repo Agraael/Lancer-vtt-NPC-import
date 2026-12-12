@@ -1,0 +1,57 @@
+{{#*inline "preview"}}{{#if missing}}<em>undefined</em>{{else}}{{text}}{{/if}}{{/inline}}
+<div class="lcp-diff-root">
+    <div class="lcp-diff-head">
+        <div class="lcp-diff-note">{{#if simulated}}Diff of <strong>simulated import</strong> output (what would land in compendia, no write performed).{{else}}Diff of <code>parseContentPack</code> output (translator + parser only, before <code>importCP</code>).{{/if}}</div>
+        <div><strong>A:</strong> {{a.name}} <span class="lcp-diff-ver">{{a.version}}</span></div>
+        <div><strong>B:</strong> {{b.name}} <span class="lcp-diff-ver">{{b.version}}</span></div>
+        <div class="lcp-diff-totals">
+            <span class="lcp-diff-pill lcp-diff-a">{{totals.countA}} in A</span>
+            <span class="lcp-diff-pill lcp-diff-b">{{totals.countB}} in B</span>
+            <span class="lcp-diff-pill lcp-diff-add">+{{totals.added}}</span>
+            <span class="lcp-diff-pill lcp-diff-rem">-{{totals.removed}}</span>
+            <span class="lcp-diff-pill lcp-diff-chg">~{{totals.changed}}</span>
+        </div>
+    </div>
+    {{#each buckets}}
+    <details class="lcp-diff-bucket"{{#if open}} open{{/if}}>
+        <summary>{{summary}}</summary>
+        <ul class="lcp-diff-rows">
+            {{#each rows}}
+            {{#if changed}}
+            <li class="lcp-diff-row lcp-diff-row-chg">
+                <details open>
+                    <summary><span class="lcp-diff-tag">CHANGED</span><code>{{key}}</code> <span class="lcp-diff-name">{{name}}</span> <span class="lcp-diff-field-count">({{count}} field{{#unless one}}s{{/unless}})</span></summary>
+                    <ul class="lcp-diff-fields">
+                        {{#each fields}}
+                        <li class="lcp-diff-field">
+                            <code>{{key}}</code>
+                            <span class="lcp-diff-from">A: {{> preview a}}</span>
+                            <span class="lcp-diff-to">B: {{> preview b}}</span>
+                        </li>
+                        {{/each}}
+                        {{#if more}}<li class="lcp-diff-field-more">+{{more}} more</li>{{/if}}
+                    </ul>
+                    <details>
+                        <summary class="lcp-diff-full-toggle">Show full A &amp; B</summary>
+                        <div class="lcp-diff-full-pair">
+                            <div><div class="lcp-diff-full-label">A (full)</div><pre class="lcp-diff-full">{{jsonA}}</pre></div>
+                            <div><div class="lcp-diff-full-label">B (full)</div><pre class="lcp-diff-full">{{jsonB}}</pre></div>
+                        </div>
+                    </details>
+                </details>
+            </li>
+            {{else}}
+            <li class="lcp-diff-row lcp-diff-row-{{kind}}">
+                <details>
+                    <summary><span class="lcp-diff-tag">{{tag}}</span><code>{{key}}</code> <span class="lcp-diff-name">{{name}}</span></summary>
+                    <pre class="lcp-diff-full">{{json}}</pre>
+                </details>
+            </li>
+            {{/if}}
+            {{else}}
+            <li class="lcp-diff-empty">no differences</li>
+            {{/each}}
+        </ul>
+    </details>
+    {{/each}}
+</div>

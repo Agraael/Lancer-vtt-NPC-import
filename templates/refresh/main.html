@@ -1,0 +1,39 @@
+{{#*inline "val"}}{{#if (eq kind "missing")}}<i class="refresh-val-missing">missing</i>{{else if (eq kind "trunc")}}<span class="refresh-val-trunc" title="{{title}}">{{text}}…</span>{{else}}<code>{{text}}</code>{{/if}}{{/inline}}
+{{#*inline "counts"}}{{#each this}}{{#unless @first}} {{/unless}}<span class="{{cls}}">{{text}}</span>{{/each}}{{/inline}}
+<div class="refresh-toolbar">
+    <div class="refresh-toolbar-row">
+        <span class="refresh-toolbar-title">REFRESH ITEMS</span>
+        <span class="refresh-toolbar-totals">{{> counts totals}}</span>
+    </div>
+    <div class="refresh-toolbar-controls">
+        <input type="text" class="refresh-search" placeholder="Filter by item name...">
+        <button type="button" class="refresh-toolbar-btn" data-act="check-all">Check</button>
+        <button type="button" class="refresh-toolbar-btn" data-act="uncheck-all">Uncheck</button>
+        <button type="button" class="refresh-toolbar-btn" data-act="expand-all">Expand</button>
+        <button type="button" class="refresh-toolbar-btn" data-act="collapse-all">Collapse</button>
+    </div>
+</div>
+<div class="refresh-actor-list">{{#each targets}}
+    <div class="refresh-actor-section" data-target="{{@index}}" data-expanded="0">
+        <div class="refresh-actor-summary" data-act="toggle-section">
+            <span class="refresh-actor-toggle">▶</span>
+            <span class="refresh-actor-name">{{name}}</span>
+            <span class="refresh-counts">{{> counts counts}}</span>
+        </div>
+        <div class="refresh-actor-body" hidden>
+            {{#if locked}}<div class="lancer-info-box refresh-locked"><i class="fas fa-lock"></i><span>Pack is locked. Unlock it to refresh actors inside.</span></div>{{/if}}
+            <div class="refresh-rows">{{#each rows}}
+                <div class="refresh-row" data-status="{{status}}" data-expanded="{{#if expanded}}1{{else}}0{{/if}}">
+                    <div class="refresh-row-summary">
+                        <span class="refresh-row-toggle" data-act="toggle-row">{{#if hasBody}}{{#if expanded}}▼{{else}}▶{{/if}}{{/if}}</span>
+                        {{#if checkable}}<input type="checkbox" class="refresh-row-cb" data-target="{{targetIndex}}" data-row="{{@index}}">{{else}}<span class="refresh-row-cb-disabled"></span>{{/if}}
+                        <span class="npc-status-badge {{status}}">{{label}}</span>
+                        <span class="refresh-row-name" data-act="toggle-row">{{name}}</span>
+                        <span class="refresh-row-type">{{type}}</span>
+                    </div>
+                    {{#if hasBody}}<div class="refresh-row-body" {{#unless expanded}}hidden{{/unless}}>{{#if diff.length}}<div class="refresh-diff">{{#each diff}}<div class="refresh-diff-line"><code>{{path}}</code>: {{> val actor}} → {{> val pack}}</div>{{/each}}</div>{{/if}}{{#if unlinked}}<div class="refresh-warn"><i class="fas fa-exclamation-triangle"></i> Replaces the item, changes its embedded id. Mech loadout slots may need re-linking.</div>{{/if}}{{#if missing}}<div class="refresh-missing">No compendium entry for LID <code>{{lid}}</code></div>{{/if}}</div>{{/if}}
+                </div>
+            {{/each}}</div>
+        </div>
+    </div>
+{{/each}}</div>

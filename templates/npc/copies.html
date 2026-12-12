@@ -1,0 +1,6 @@
+<div class="cc-sec"><h5>Copies in Foundry</h5><div class="cc-copies">{{#each rows}}
+    <label class="cc-copy{{#if ref}} cc-copy-ref{{/if}}"{{#if ref}} title="{{../refTitle}}"{{/if}}>
+        {{#if ../exporting}}<input type="radio" name="npc-source-{{../index}}" class="npc-source" data-actor="{{id}}"{{#if ref}} checked{{/if}}>{{else}}<input type="checkbox" class="npc-copy" data-actor="{{id}}"{{#if checked}} checked{{/if}}>{{/if}}
+        {{{chip}}}
+        <span class="cc-copy-sum">{{summary}}</span>
+    </label>{{/each}}</div></div>

@@ -1,0 +1,3 @@
+<p>{{count}} actor(s) have a prototype token size that doesn't match their Lancer size. Set each to match?</p>
+<p class="npci-fix-note">Manual-size actors are skipped. Half-size units become 1x1. Placed tokens already on scenes are not moved.</p>
+<ul class="npci-fix-list">{{#each rows}}<li><b>{{name}}</b> <span class="npci-fix-dim">{{from}} &rarr; {{to}}</span></li>{{/each}}</ul>{{#if more}}<p class="npci-fix-dim">&hellip;and {{more}} more.</p>{{/if}}

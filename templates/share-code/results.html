@@ -1,0 +1,31 @@
+<div class="sct-summary">
+    {{#if successful}}<span class="sct-ok-pill">✓ {{successful}} returned valid JSON</span>{{else}}<span class="sct-fail-pill">✗ Nothing returned valid JSON</span>{{/if}}
+</div>
+{{#each results}}
+<div class="sct-proxy sct-{{#if ok}}ok{{else}}fail{{/if}}">
+    <div class="sct-proxy-head">
+        <strong>{{proxy}}</strong>
+        <span class="sct-status">HTTP {{status}}</span>
+        <span class="sct-verdict">{{#if ok}}✓ JSON{{else}}✗{{/if}}</span>
+        {{#if json}}<button type="button" class="sct-copy"><i class="fas fa-copy"></i> Copy JSON</button>{{/if}}
+    </div>
+    {{#if json}}<pre class="sct-json" data-copy="{{json}}">{{json}}</pre>{{else}}<div class="sct-error">{{error}}</div>
+       <details><summary>Raw body (first 500 chars)</summary><pre class="sct-raw">{{raw}}</pre></details>{{/if}}
+</div>
+{{/each}}
+{{#if cdn}}{{#if cdn.json}}
+<div class="sct-cdn sct-ok">
+    <div class="sct-proxy-head">
+        <strong>CDN payload</strong>
+        <span class="sct-status">HTTP {{cdn.status}}</span>
+        <button type="button" class="sct-copy"><i class="fas fa-copy"></i> Copy CDN JSON</button>
+    </div>
+    <pre class="sct-json" data-copy="{{cdn.json}}">{{cdn.json}}</pre>
+</div>
+{{else}}
+<div class="sct-cdn sct-fail">
+    <div class="sct-proxy-head"><strong>CDN payload</strong><span class="sct-status">HTTP {{cdn.status}}</span></div>
+    <div class="sct-error">{{cdn.error}}</div>
+    {{#if cdn.body}}<pre class="sct-raw">{{cdn.body}}</pre>{{/if}}
+</div>
+{{/if}}{{/if}}

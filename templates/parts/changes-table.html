@@ -1,0 +1,11 @@
+<table class="cc-changes">
+    <thead><tr><th>Field</th><th>{{#if exporting}}Comp/Con{{else}}Foundry{{/if}}</th><th>{{#if exporting}}Foundry{{else}}Comp/Con{{/if}}</th><th></th></tr></thead>
+    <tbody>{{#each rows}}
+        <tr>
+            <td>{{field}}</td>
+            <td>{{world}}</td>
+            <td>{{cloud}}</td>
+            <td class="cc-effect cc-effect-{{kind}}">{{effect}}</td>
+        </tr>{{/each}}
+    </tbody>
+</table>

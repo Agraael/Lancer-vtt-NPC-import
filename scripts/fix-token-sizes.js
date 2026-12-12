@@ -3,6 +3,9 @@
 // Reconcile each non-manual actor's prototype token size to its Lancer system.size so drops snap right.
 // Half-size (0.5) units stay 1x1 (the half-size visual is a Lancer Automations feature).
 
+import { NpciDialog } from "./npci-dialog.js";
+import { renderNpciTemplate } from "./npci-templates.js";
+
 function _expectedSize(actor)
 {
     const size = actor.system?.size;
@@ -41,15 +44,12 @@ export async function fixTokenSizes()
     {
         const proto = actor.prototypeToken;
         const size = _expectedSize(actor);
-        return `<li><b>${actor.name}</b> <span style="color:var(--la-ink-dim);">${proto.width}x${proto.height} &rarr; ${size}x${size}</span></li>`;
-    }).join('');
-    const more = candidates.length > 30 ? `<p style="color:var(--la-ink-dim);">&hellip;and ${candidates.length - 30} more.</p>` : '';
+        return { name: actor.name, from: `${proto.width}x${proto.height}`, to: `${size}x${size}` };
+    });
 
-    const confirmed = await Dialog.confirm({
+    const confirmed = await NpciDialog.confirm({
         title: "Fix Token Sizes",
-        content: `<p>${candidates.length} actor(s) have a prototype token size that doesn't match their Lancer size. Set each to match?</p>
-            <p style="color:var(--la-ink-dim);font-size:0.9em;">Manual-size actors are skipped. Half-size units become 1x1. Placed tokens already on scenes are not moved.</p>
-            <ul style="max-height:220px;overflow:auto;margin:6px 0;padding-left:18px;">${rows}</ul>${more}`,
+        content: await renderNpciTemplate("fix-token-sizes.html", { count: candidates.length, rows, more: Math.max(0, candidates.length - 30) }),
         yes: () => true,
         no: () => false,
         defaultYes: true
@@ -74,22 +74,11 @@ export async function fixTokenSizes()
     ui.notifications.info(`Fixed ${fixed} prototype token size(s).`);
 }
 
-export class FixTokenSizesMenu extends FormApplication
+export class FixTokenSizesMenu extends foundry.applications.api.ApplicationV2
 {
-    static get defaultOptions()
-    {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            id: "lancer-npc-import-fix-token-sizes",
-            template: "templates/sidebar/dialog.html",
-            title: "Fix Token Sizes",
-            popOut: false
-        });
-    }
-    render(_force, _options)
+    async render()
     {
         fixTokenSizes();
         return this;
     }
-    async close(_options) { return; }
-    async _updateObject() {}
 }

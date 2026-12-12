@@ -1,5 +1,7 @@
 // Cognito SRP. Comp/Con's app client disables USER_PASSWORD_AUTH.
 
+import { sha256, hmacSha256 } from "../crypto-fallback.js";
+
 const N_HEX =
     "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74"
   + "020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F1437"
@@ -56,22 +58,9 @@ function padHex(input)
     return hex;
 }
 
-async function sha256(bytes)
-{
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    return new Uint8Array(digest);
-}
 async function sha256Hex(hex)
 {
     return sha256(hexToBytes(hex));
-}
-async function hmacSha256(keyBytes, dataBytes)
-{
-    const key = await crypto.subtle.importKey(
-        "raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
-    );
-    const signature = await crypto.subtle.sign("HMAC", key, dataBytes);
-    return new Uint8Array(signature);
 }
 async function hkdf16(ikm, salt)
 {

@@ -1,0 +1,1 @@
+{{#each chips}}<button type="button" class="cc-chip{{#if all}} active{{/if}}" data-filter="{{key}}"{{#unless all}} data-st="{{key}}"{{/unless}}>{{#unless all}}<span class="cc-dot" data-st="{{key}}"></span>{{/unless}}{{label}} <span class="cc-count"></span></button>{{/each}}

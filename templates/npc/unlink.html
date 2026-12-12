@@ -1,0 +1,8 @@
+<div class="cc-info" data-st="unl">
+    <div>Not linked. {{intro}} this name but no Comp/Con ID.</div>
+    {{#each options}}
+    <label class="cc-choice">
+        <input type="radio" name="npc-unlink-{{../index}}" class="npc-unlink" value="{{value}}"{{#if checked}} checked{{/if}}>
+        <span>{{#if chip}}Link {{{chip}}} <small>{{meta}}</small> and update it{{else}}Create a new actor{{/if}}</span>
+    </label>{{/each}}
+</div>

@@ -1,4 +1,5 @@
-import { escapeHtml } from "./utils.js";
+import { NpciDialog } from "./npci-dialog.js";
+import { renderNpciTemplateSync } from "./npci-templates.js";
 
 const DRAWER_WIDTH = 300;
 const MARKS = {
@@ -120,40 +121,17 @@ export class SyncLog
             else if (entry.status === "warn" || entry.status === "fail")
                 counts[entry.status]++;
         }
-        const rows = this.entries.map(entry => `
-            <div class="cc-log-entry" data-status="${entry.status}">
-                <i class="cc-log-mark fas ${MARKS[entry.status]}"></i>
-                <div class="cc-log-body">
-                    <div class="cc-log-top"><span class="cc-log-name">${escapeHtml(entry.name)}</span><span class="cc-log-time">${entry.time}</span></div>
-                    ${entry.meta ? `<div class="cc-log-meta">${escapeHtml(entry.meta)}</div>` : ""}
-                    <div class="cc-log-result">${escapeHtml(entry.result)}</div>
-                    ${entry.lines.map(line => `<div class="cc-log-line${line.warn ? " cc-log-warn" : ""}">${line.warn ? `<i class="fas fa-circle-exclamation"></i>` : ""}<span>${escapeHtml(line.text)}</span></div>`).join("")}
-                </div>
-            </div>`).join("");
-        return `
-            <div class="cc-log">
-                ${_headHtml(this.title, this.subtitle, closable)}
-                <div class="cc-log-bar${done < total ? " cc-busy" : ""}"><span style="width: ${percent}%"></span></div>
-                <div class="cc-log-counts">
-                    <span class="cc-log-n">${done} / ${total}</span>
-                    <span class="cc-log-count" data-status="ok"><i class="fas fa-check"></i> ${counts.ok}</span>
-                    ${counts.warn ? `<span class="cc-log-count" data-status="warn"><i class="fas fa-circle-exclamation"></i> ${counts.warn}</span>` : ""}
-                    ${counts.fail ? `<span class="cc-log-count" data-status="fail"><i class="fas fa-xmark"></i> ${counts.fail}</span>` : ""}
-                </div>
-                <div class="cc-log-list">${rows}</div>
-                ${this.summary ? `<div class="cc-log-foot">${escapeHtml(this.summary)}</div>` : ""}
-            </div>`;
+        return renderNpciTemplateSync("sync-log/log.html", {
+            head: { title: this.title, subtitle: this.subtitle, closable },
+            busy: done < total,
+            percent,
+            done,
+            total,
+            counts,
+            entries: this.entries.map(entry => ({ ...entry, mark: MARKS[entry.status] })),
+            summary: this.summary
+        });
     }
-}
-
-function _headHtml(title, subtitle, closable)
-{
-    return `
-        <div class="cc-log-head">
-            <span class="cc-log-title">${escapeHtml(title)}</span>
-            <span class="cc-log-sub">${escapeHtml(subtitle)}</span>
-            ${closable ? `<a class="cc-log-close" data-action="close-log" title="Close"><i class="fas fa-xmark"></i></a>` : ""}
-        </div>`;
 }
 
 function _paint(host, log, options)
@@ -161,7 +139,7 @@ function _paint(host, log, options)
     const previous = host.querySelector(".cc-log-list")?.scrollTop ?? 0;
     host.innerHTML = log
         ? log.html(options)
-        : `<div class="cc-log">${_headHtml("Log", "", options.closable)}<div class="cc-log-list"><div class="cc-log-empty">No import or export yet.</div></div></div>`;
+        : renderNpciTemplateSync("sync-log/empty.html", { head: { title: "Log", subtitle: "", closable: options.closable } });
     const list = host.querySelector(".cc-log-list");
     if (!list)
         return;
@@ -184,9 +162,9 @@ export function windowLog(title, subtitle)
             _paint(host, log, {});
     };
     let unsubscribe = null;
-    const dialog = new Dialog({
+    const dialog = new NpciDialog({
         title,
-        content: `<div class="cc-log-host"></div>`,
+        content: renderNpciTemplateSync("sync-log/window.html"),
         buttons: {
             close: { icon: '<i class="fas fa-check"></i>', label: "Close" }
         },
@@ -199,7 +177,7 @@ export function windowLog(title, subtitle)
         resizable: true,
         classes: ["cc-log-window", "lancer-dialog-base", "lancer-no-title"]
     });
-    unsubscribe = log.subscribe(() => paintInto(dialog.element));
+    unsubscribe = log.subscribe(() => paintInto($(dialog.element)));
     dialog.render(true);
     return log;
 }
@@ -230,9 +208,9 @@ export class LogDrawer
                 this.hide();
                 return;
             }
-            this.app.bringToTop?.();
+            this.app.bringToFront?.();
         });
-        const appElement = this.app.element?.[0];
+        const appElement = this.app.element;
         if (appElement)
             appElement.before(element);
         else
@@ -259,7 +237,7 @@ export class LogDrawer
     place()
     {
         const element = this.element;
-        const appElement = this.app.element?.[0];
+        const appElement = this.app.element;
         if (!element || !appElement)
             return;
         const rect = appElement.getBoundingClientRect();
@@ -274,7 +252,7 @@ export class LogDrawer
             element.getBoundingClientRect();
             element.style.transition = "";
         }
-        element.classList.toggle("cc-hidden", this.app._minimized !== false || !appElement.isConnected);
+        element.classList.toggle("cc-hidden", this.app.minimized || !appElement.isConnected);
         Object.assign(element.style, {
             top: `${rect.top + 14}px`,
             left: `${openLeft ? rect.left - DRAWER_WIDTH + 6 : rect.right - 6}px`,
@@ -290,12 +268,12 @@ export class LogDrawer
         if (this.isOpen)
             return;
         this.isOpen = true;
-        this.app.bringToTop?.();
+        this.app.bringToFront?.();
         this.place();
         element.getBoundingClientRect();
         element.classList.add("cc-open");
-        this.app.element?.find(".cc-log-toggle").addClass("cc-on");
-        const appElement = this.app.element?.[0];
+        this.app.element?.querySelector(".cc-log-toggle")?.classList.add("cc-on");
+        const appElement = this.app.element;
         if (appElement)
         {
             this.observer = new MutationObserver(() => this.place());
@@ -308,7 +286,7 @@ export class LogDrawer
     {
         this.isOpen = false;
         this.element?.classList.remove("cc-open");
-        this.app.element?.find(".cc-log-toggle").removeClass("cc-on");
+        this.app.element?.querySelector(".cc-log-toggle")?.classList.remove("cc-on");
         this.observer?.disconnect();
         this.observer = null;
         window.removeEventListener("resize", this.onResize);

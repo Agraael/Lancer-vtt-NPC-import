@@ -1,0 +1,16 @@
+{{#*inline "lrow"}}
+<div class="cc-lrow">
+    <span class="cc-mount-type"><span class="cc-mount-name"><span class="cc-clip"><span class="cc-pan">{{label}}</span></span></span></span>
+    <div class="cc-lcell">{{> @partial-block}}</div>
+</div>{{/inline}}
+<div class="cc-sec">
+    <h5>{{{icon}}}Bond</h5>
+    <div class="cc-loadout">
+        {{#if bondRow}}{{#> lrow label="Bond"}}{{#if bondChips}}<div class="cc-chips">{{{bondChips}}}</div>{{/if}}{{#if stats}}<div class="cc-stats"><span><i>XP</i> {{stats.xp}}/8{{#if stats.xpWas}}<em>was {{stats.xpWas.text}}</em>{{/if}}</span><span><i>Stress</i> {{stats.stress}}/{{stats.maxStress}}{{#if stats.stressWas}}<em>was {{stats.stressWas.text}}</em>{{/if}}</span></div>{{/if}}{{/lrow}}{{/if}}
+        {{#if ideal}}{{#> lrow label="Ideal"}}<div class="cc-bond-text">{{ideal}}</div>{{/lrow}}{{/if}}
+        {{#if answers.length}}{{#> lrow label="Answers"}}{{#each answers}}<div class="cc-bond-text">{{this}}</div>{{/each}}{{/lrow}}{{/if}}
+        {{#if powers}}{{#> lrow label="Powers"}}<div class="cc-chips">{{{powers}}}</div>{{/lrow}}{{/if}}
+        {{#if burdens}}{{#> lrow label="Burdens"}}<div class="cc-chips">{{{burdens}}}</div>{{/lrow}}{{/if}}
+        {{#if clocks}}{{#> lrow label="Clocks"}}<div class="cc-chips">{{{clocks}}}</div>{{/lrow}}{{/if}}
+    </div>
+</div>

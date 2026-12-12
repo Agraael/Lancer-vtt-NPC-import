@@ -1,0 +1,24 @@
+<div class="cc-top">
+    {{{portrait}}}
+    <div class="cc-id">
+        <h4>{{name}}</h4>
+        {{#if callsign}}<div class="cc-callsign">"{{callsign}}"</div>{{/if}}
+        <div class="cc-tags"><span class="cc-tag cc-tag-ll">LL{{level}}</span>{{#if status}}<span class="cc-tag">{{status}}</span>{{/if}}{{#if player}}<span class="cc-tag">Player: {{player}}</span>{{/if}}<span class="cc-pill" data-st="{{statusKey}}">{{statusLabel}}</span>{{#if pilotLock}}<span class="cc-pill" data-st="lock">{{pilotLock}}</span>{{/if}}</div>
+    </div>
+</div>
+<div class="cc-hase">{{#each hase}}<span{{#if changed}} class="cc-stat-changed"{{/if}}><b class="cc-stat-lab">{{{icon}}}{{label}}</b>{{value}}{{#if changed}}<em>was {{was}}</em>{{/if}}</span>{{/each}}</div>
+{{#if pilotLock}}<div class="cc-info" data-st="lock"><i class="fas fa-lock"></i> {{lockTip}}</div>{{/if}}
+{{#if warning}}
+<div class="cc-warn">
+    <i class="fas fa-exclamation-triangle"></i>
+    <div><div><b>{{warning.title}}</b> {{warning.text}}</div></div>
+</div>{{/if}}
+{{#if exportOk}}<div class="cc-info" data-st="ok">No changes. Nothing to export.</div>{{/if}}
+{{#if copy}}<div class="cc-info" data-st="new">Update is off. Creates a second copy of this pilot. The Foundry pilot is left as is.</div>{{/if}}
+{{#if createText}}<div class="cc-info" data-st="new">{{createText}}</div>{{/if}}
+{{#if synced}}<div class="cc-info" data-st="ok">No build changes. Importing refills HP, structure, stress and repairs and clears heat.</div>{{/if}}
+{{#if plan}}<div class="cc-plan"><i class="fas {{plan.icon}}"></i><span>{{plan.text}}</span></div>{{/if}}
+{{#if headline}}<div class="cc-sec"><h5>{{headline.title}}</h5>{{{headline.table}}}</div>{{/if}}
+{{#if missing}}<div class="cc-info cc-info-missing"><i class="fas fa-circle-exclamation cc-missing"></i> {{missing.text}} not in your compendiums or world items (missing LCP?). The import builds {{missing.pronoun}} from the Comp/Con data.</div>{{/if}}
+{{{sections}}}
+<div class="cc-sec"><h5>Mechs</h5>{{#if mechs}}{{{mechs}}}{{else}}<div class="cc-info">No mechs in this save.</div>{{/if}}</div>

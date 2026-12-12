@@ -2,6 +2,7 @@ import { getV3Data } from "./v3-data.js";
 import { MODULE_ID, escapeHtml } from "./utils.js";
 import { V3DataEditor, deleteValue } from "./v3-editor.js";
 import { bonusValueChip } from "./v3-bonus-ids.js";
+import { renderNpciTemplateSync } from "./npci-templates.js";
 
 const ROW_CLASS = "npci-v3-row";
 const HOOK_KEYS = ["on_attack", "on_hit", "on_crit", "on_miss"];
@@ -645,16 +646,15 @@ function buildRow(chips, alt, tooltipClass = null, editing = null)
             meta = "Added by hand.";
         else if (chip.la && chip.origin === "automation")
             meta = "Added by automation.";
-        const tip = meta ? `${chip.tip ?? ""}<span class="npci-v3-meta">${meta}</span>` : chip.tip;
-        if (tip && alt)
+        if (meta || chip.tip)
         {
-            tag.dataset.tooltip = `<div class="la-bckg-primary -fontface-stylized -fontsize4 -upper -padding0">${escapeHtml(chip.title ?? chip.text)}</div><div class="la-tooltip__content -fontface-neutral">${tip}</div>`;
-            tag.dataset.tooltipClass = tooltipClass ?? "clipped-bot la-tooltip";
-            tag.dataset.tooltipDirection = "DOWN";
-        }
-        else if (tip)
-        {
-            tag.dataset.tooltip = chip.la && chip.title && chip.title !== chip.text ? `<strong>${escapeHtml(chip.title)}</strong><br>${tip}` : tip;
+            const heading = !alt && chip.la && chip.title && chip.title !== chip.text ? chip.title : null;
+            tag.dataset.tooltip = renderNpciTemplateSync("v3/chip-tip.html", { alt, title: chip.title ?? chip.text, heading, tip: chip.tip ?? "", meta });
+            if (alt)
+            {
+                tag.dataset.tooltipClass = tooltipClass ?? "clipped-bot la-tooltip";
+                tag.dataset.tooltipDirection = "DOWN";
+            }
         }
         let icon;
         if (chip.img)

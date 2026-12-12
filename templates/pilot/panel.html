@@ -1,0 +1,19 @@
+<div class="pilot-panel cc-panel">
+    <div class="cc-toolbar">
+        <label class="cc-search">
+            <i class="fas fa-search"></i>
+            <input type="text" id="pilot-search" placeholder="Search name, callsign, frame" autocomplete="off">
+        </label>
+        {{{filterChips}}}
+    </div>
+    <div class="cc-body">
+        <div class="cc-list pilot-list">{{{listHtml}}}</div>
+        <div class="lancer-list-item cc-detail"><div class="cc-detail-scroll"></div></div>
+    </div>
+    <div class="cc-foot">
+        <label class="cc-update"><input type="checkbox" id="pilot-update-existing" checked> Update pilots already in Foundry</label>
+        <a class="cc-link" data-action="select-shown">Select shown</a>
+        <a class="cc-link" data-action="clear">Clear</a>
+        <span class="cc-summary"></span>
+    </div>
+</div>

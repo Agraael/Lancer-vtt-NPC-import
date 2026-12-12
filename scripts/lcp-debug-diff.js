@@ -1,5 +1,8 @@
 import { translateV3LcpBlob, getLancerApi } from "./v3-lcp-shim.js";
-import { escapeHtml } from "./utils.js";
+import { MODULE_ID } from "./utils.js";
+import { renderNpciTemplate } from "./npci-templates.js";
+
+const { ApplicationV2 } = foundry.applications.api;
 
 async function parsePackOnly(file)
 {
@@ -221,7 +224,7 @@ function diffBuckets(bucketsA, bucketsB)
 function previewValue(value)
 {
     if (value === undefined)
-        return "<em>undefined</em>";
+        return { missing: true };
     let str;
     try
     {
@@ -235,12 +238,16 @@ function previewValue(value)
         str = String(value);
     if (str.length > 200)
         str = str.slice(0, 200) + "…";
-    return escapeHtml(str);
+    return { text: str };
+}
+
+function statusHtml(text, error = false)
+{
+    return renderNpciTemplate("lcp-diff/status.html", { text, error });
 }
 
 function renderDiffHtml(manifestA, manifestB, diff, mode = "parsed")
 {
-    const sections = [];
     const totals = { added: 0, removed: 0, changed: 0, countA: 0, countB: 0 };
     for (const info of Object.values(diff))
     {
@@ -251,184 +258,50 @@ function renderDiffHtml(manifestA, manifestB, diff, mode = "parsed")
         totals.countB += info.countB;
     }
 
-    const head = `
-        <div class="lcp-diff-head">
-            <div style="font-size:11px;color:var(--la-ink-dim);margin-bottom:4px;">${mode === "simulated" ? "Diff of <strong>simulated import</strong> output (what would land in compendia, no write performed)." : "Diff of <code>parseContentPack</code> output (translator + parser only, before <code>importCP</code>)."}</div>
-            <div><strong>A:</strong> ${escapeHtml(manifestA?.name ?? "(no manifest)")}
-                 <span class="lcp-diff-ver">${escapeHtml(manifestA?.version ?? "")}</span></div>
-            <div><strong>B:</strong> ${escapeHtml(manifestB?.name ?? "(no manifest)")}
-                 <span class="lcp-diff-ver">${escapeHtml(manifestB?.version ?? "")}</span></div>
-            <div class="lcp-diff-totals">
-                <span class="lcp-diff-pill lcp-diff-a">${totals.countA} in A</span>
-                <span class="lcp-diff-pill lcp-diff-b">${totals.countB} in B</span>
-                <span class="lcp-diff-pill lcp-diff-add">+${totals.added}</span>
-                <span class="lcp-diff-pill lcp-diff-rem">-${totals.removed}</span>
-                <span class="lcp-diff-pill lcp-diff-chg">~${totals.changed}</span>
-            </div>
-        </div>
-    `;
-
-    for (const [bucket, info] of Object.entries(diff))
+    const fullJson = (item) => JSON.stringify(item, null, 2);
+    const entryRow = (kind, tag) => (entry) => ({ kind, tag, key: entry.key, name: entry.item?.name ?? "", json: fullJson(entry.item) });
+    const buckets = Object.entries(diff).map(([bucket, info]) =>
     {
         const hasChanges = info.added.length || info.removed.length || info.changed.length;
         const unchangedCount = info.unchanged?.length ?? 0;
         const summary = `${bucket} (${info.countA} → ${info.countB}` +
             (hasChanges ? `, +${info.added.length} -${info.removed.length} ~${info.changed.length} =${unchangedCount}` : `, identical (=${unchangedCount})`) +
             `)`;
+        const changed = info.changed.map(entry => ({
+            changed: true,
+            key: entry.key,
+            name: entry.b?.name ?? entry.a?.name ?? "",
+            count: entry.fields.length,
+            one: entry.fields.length === 1,
+            fields: entry.fields.slice(0, 12).map(field => ({ key: field.key, a: previewValue(field.a), b: previewValue(field.b) })),
+            more: Math.max(0, entry.fields.length - 12),
+            jsonA: fullJson(entry.a),
+            jsonB: fullJson(entry.b)
+        }));
+        return {
+            summary,
+            open: !!hasChanges,
+            rows: [...info.added.map(entryRow("add", "ADDED")), ...info.removed.map(entryRow("rem", "REMOVED")), ...changed, ...(info.unchanged ?? []).map(entryRow("unc", "UNCHANGED"))]
+        };
+    });
 
-        const rows = [];
-        const fullJson = (item) => escapeHtml(JSON.stringify(item, null, 2));
-        for (const entry of info.added)
-            rows.push(`
-                <li class="lcp-diff-row lcp-diff-row-add">
-                    <details>
-                        <summary><span class="lcp-diff-tag">ADDED</span><code>${escapeHtml(entry.key)}</code> <span class="lcp-diff-name">${escapeHtml(entry.item?.name ?? "")}</span></summary>
-                        <pre class="lcp-diff-full">${fullJson(entry.item)}</pre>
-                    </details>
-                </li>
-            `);
-        for (const entry of info.removed)
-            rows.push(`
-                <li class="lcp-diff-row lcp-diff-row-rem">
-                    <details>
-                        <summary><span class="lcp-diff-tag">REMOVED</span><code>${escapeHtml(entry.key)}</code> <span class="lcp-diff-name">${escapeHtml(entry.item?.name ?? "")}</span></summary>
-                        <pre class="lcp-diff-full">${fullJson(entry.item)}</pre>
-                    </details>
-                </li>
-            `);
-        for (const entry of info.changed)
-        {
-            const fields = entry.fields.slice(0, 12).map(field => `
-                <li class="lcp-diff-field">
-                    <code>${escapeHtml(field.key)}</code>
-                    <span class="lcp-diff-from">A: ${previewValue(field.a)}</span>
-                    <span class="lcp-diff-to">B: ${previewValue(field.b)}</span>
-                </li>
-            `).join("");
-            const more = entry.fields.length > 12 ? `<li class="lcp-diff-field-more">+${entry.fields.length - 12} more</li>` : "";
-            rows.push(`
-                <li class="lcp-diff-row lcp-diff-row-chg">
-                    <details open>
-                        <summary><span class="lcp-diff-tag">CHANGED</span><code>${escapeHtml(entry.key)}</code> <span class="lcp-diff-name">${escapeHtml(entry.b?.name ?? entry.a?.name ?? "")}</span> <span class="lcp-diff-field-count">(${entry.fields.length} field${entry.fields.length === 1 ? "" : "s"})</span></summary>
-                        <ul class="lcp-diff-fields">${fields}${more}</ul>
-                        <details>
-                            <summary class="lcp-diff-full-toggle">Show full A &amp; B</summary>
-                            <div class="lcp-diff-full-pair">
-                                <div><div class="lcp-diff-full-label">A (full)</div><pre class="lcp-diff-full">${fullJson(entry.a)}</pre></div>
-                                <div><div class="lcp-diff-full-label">B (full)</div><pre class="lcp-diff-full">${fullJson(entry.b)}</pre></div>
-                            </div>
-                        </details>
-                    </details>
-                </li>
-            `);
-        }
-        for (const entry of info.unchanged ?? [])
-            rows.push(`
-                <li class="lcp-diff-row lcp-diff-row-unc">
-                    <details>
-                        <summary><span class="lcp-diff-tag">UNCHANGED</span><code>${escapeHtml(entry.key)}</code> <span class="lcp-diff-name">${escapeHtml(entry.item?.name ?? "")}</span></summary>
-                        <pre class="lcp-diff-full">${fullJson(entry.item)}</pre>
-                    </details>
-                </li>
-            `);
-
-        sections.push(`
-            <details class="lcp-diff-bucket" ${hasChanges ? "open" : ""}>
-                <summary>${escapeHtml(summary)}</summary>
-                <ul class="lcp-diff-rows">${rows.join("") || "<li class=\"lcp-diff-empty\">no differences</li>"}</ul>
-            </details>
-        `);
-    }
-
-    return `<div class="lcp-diff-root">${head}${sections.join("")}</div>`;
+    return renderNpciTemplate("lcp-diff/results.html", {
+        simulated: mode === "simulated",
+        a: { name: manifestA?.name ?? "(no manifest)", version: manifestA?.version ?? "" },
+        b: { name: manifestB?.name ?? "(no manifest)", version: manifestB?.version ?? "" },
+        totals,
+        buckets
+    });
 }
 
-function inlineStyles()
+class LcpDebugDiffApp extends ApplicationV2
 {
-    return `
-        <style>
-            #lcp-debug-diff, #lcp-debug-diff * {
-                -webkit-user-select: text;
-                -moz-user-select: text;
-                user-select: text;
-            }
-            #lcp-debug-diff .lcp-diff-actions button {
-                width: auto !important;
-                height: auto !important;
-                min-height: 0 !important;
-                padding: 3px 10px !important;
-                line-height: 22px !important;
-                font-size: 13px !important;
-                flex: 0 0 auto !important;
-            }
-            .lcp-diff-root { font-size: 12px; color: var(--la-ink); }
-            .lcp-diff-head { padding: 6px 8px; border: 1px solid var(--la-edge); border-radius: 4px; margin-bottom: 8px; background: rgba(0,0,0,0.05); }
-            .lcp-diff-ver { color: var(--la-ink-dim); margin-left: 4px; }
-            .lcp-diff-totals { margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
-            .lcp-diff-pill { padding: 1px 6px; border-radius: 8px; font-weight: bold; color: #fff; }
-            .lcp-diff-a { background: #2c3e50; }
-            .lcp-diff-b { background: #34495e; }
-            .lcp-diff-add { background: #1e6f3a; }
-            .lcp-diff-rem { background: #7a2424; }
-            .lcp-diff-chg { background: #7a5c1c; }
-            .lcp-diff-bucket { margin: 4px 0; border: 1px solid var(--la-edge); border-radius: 4px; background: rgba(0,0,0,0.02); }
-            .lcp-diff-bucket > summary { padding: 4px 8px; cursor: pointer; background: rgba(0,0,0,0.06); font-weight: bold; color: var(--la-ink); }
-            .lcp-diff-rows { list-style: none; margin: 0; padding: 4px 8px; max-height: 320px; overflow: auto; }
-            .lcp-diff-row { padding: 2px 0; border-bottom: 1px dotted var(--la-edge); }
-            .lcp-diff-tag {
-                display: inline-block; min-width: 64px; padding: 1px 4px;
-                font-weight: bold; font-size: 10px; border-radius: 3px; margin-right: 6px; color: #fff;
-            }
-            .lcp-diff-row-add .lcp-diff-tag { background: #1e6f3a; }
-            .lcp-diff-row-rem .lcp-diff-tag { background: #7a2424; }
-            .lcp-diff-row-chg .lcp-diff-tag { background: #7a5c1c; }
-            .lcp-diff-row-unc .lcp-diff-tag { background: #555; }
-            .lcp-diff-row-unc { opacity: 0.75; }
-            .lcp-diff-name { color: var(--la-ink-dim); margin-left: 6px; font-style: italic; }
-            .lcp-diff-row > code { background: rgba(0,0,0,0.08); padding: 1px 4px; border-radius: 2px; color: var(--la-ink); }
-            .lcp-diff-fields { margin: 4px 0 6px 16px; padding: 0; list-style: none; }
-            .lcp-diff-field { padding: 2px 0; border-left: 2px solid var(--la-edge); padding-left: 6px; margin-bottom: 4px; }
-            .lcp-diff-field > code {
-                display: inline-block; background: #2c3e50; color: #fff;
-                padding: 1px 6px; border-radius: 2px; font-weight: bold; font-size: 11px;
-            }
-            .lcp-diff-from { display: block; color: #8a1d1d; padding-left: 12px; word-break: break-all; }
-            .lcp-diff-to { display: block; color: #1e6f3a; padding-left: 12px; word-break: break-all; }
-            .lcp-diff-field-more { color: var(--la-ink-dim); font-style: italic; padding: 2px 0 0 6px; }
-            .lcp-diff-empty { color: var(--la-ink-dim); font-style: italic; }
-            .lcp-diff-row > details > summary { cursor: pointer; list-style: revert; }
-            .lcp-diff-full {
-                margin: 4px 0 6px 16px; padding: 6px 8px;
-                background: #1c1c1c; color: #ddd;
-                border-radius: 3px; font-size: 11px;
-                max-height: 300px; overflow: auto;
-                white-space: pre-wrap; word-break: break-word;
-            }
-            .lcp-diff-full-toggle { cursor: pointer; color: var(--la-ink-dim); font-size: 11px; padding: 2px 0 2px 16px; font-style: italic; }
-            .lcp-diff-full-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-left: 16px; }
-            .lcp-diff-full-pair .lcp-diff-full { margin-left: 0; }
-            .lcp-diff-full-label { font-weight: bold; font-size: 11px; color: var(--la-ink-dim); padding: 2px 0; }
-            .lcp-diff-pickers { display: flex; gap: 12px; margin-bottom: 8px; }
-            .lcp-diff-pickers > label { flex: 1; }
-            .lcp-diff-pickers input[type=file] { width: 100%; }
-        </style>
-    `;
-}
-
-class LcpDebugDiffApp extends Application
-{
-    static get defaultOptions()
-    {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            id: "lcp-debug-diff",
-            title: "LCP Debug // Diff Two Imports",
-            template: null,
-            width: 820,
-            height: 640,
-            resizable: true,
-            classes: ["lcp-debug-diff-app"]
-        });
-    }
+    static DEFAULT_OPTIONS = {
+        id: "lcp-debug-diff",
+        classes: ["lcp-debug-diff-app", "themed", "theme-light"],
+        window: { title: "LCP Debug // Diff Two Imports", resizable: true },
+        position: { width: 820, height: 640 }
+    };
 
     constructor(...args)
     {
@@ -440,31 +313,27 @@ class LcpDebugDiffApp extends Application
         this._lastDiff = null;
     }
 
-    async _renderInner()
+    async _renderFrame(options)
     {
-        return $(`
-            ${inlineStyles()}
-            <div class="lcp-diff-pickers flex0">
-                <label>LCP A<input type="file" class="lcp-diff-a" accept=".lcp,application/zip"></label>
-                <label>LCP B<input type="file" class="lcp-diff-b" accept=".lcp,application/zip"></label>
-            </div>
-            <div class="lcp-diff-actions flex0" style="display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap;align-items:flex-start;">
-                <button type="button" class="lcp-diff-run" style="width:auto !important;height:auto !important;min-height:0 !important;max-height:32px !important;padding:3px 10px !important;line-height:22px !important;font-size:13px !important;flex:0 0 auto !important;" title="Diff parsed content pack (translator output)"><i class="fas fa-not-equal"></i> Compare (Parsed)</button>
-                <button type="button" class="lcp-diff-run-sim" style="width:auto !important;height:auto !important;min-height:0 !important;max-height:32px !important;padding:3px 10px !important;line-height:22px !important;font-size:13px !important;flex:0 0 auto !important;" title="Runs the real importCP through patched globals and compares what would land in the compendiums. Writes nothing."><i class="fas fa-vial"></i> Compare (Import Sim)</button>
-                <button type="button" class="lcp-diff-run-single" style="width:auto !important;height:auto !important;min-height:0 !important;max-height:32px !important;padding:3px 10px !important;line-height:22px !important;font-size:13px !important;flex:0 0 auto !important;" title="Single LCP (slot A only): diff parseContentPack output vs simulated import output. Reveals what importCP transforms or drops."><i class="fas fa-search"></i> Single (Parsed vs Sim)</button>
-                <button type="button" class="lcp-diff-log" style="width:auto !important;height:auto !important;min-height:0 !important;max-height:32px !important;padding:3px 10px !important;line-height:22px !important;font-size:13px !important;flex:0 0 auto !important;"><i class="fas fa-terminal"></i> Log to Console</button>
-                <button type="button" class="lcp-diff-export" style="width:auto !important;height:auto !important;min-height:0 !important;max-height:32px !important;padding:3px 10px !important;line-height:22px !important;font-size:13px !important;flex:0 0 auto !important;"><i class="fas fa-file-export"></i> Export Both (JSON)</button>
-            </div>
-            <div class="lcp-diff-output" style="min-height:60px;overflow:auto;flex:1 1 auto;">
-                <em>Pick two LCP files, then click Compare.</em>
-            </div>
-        `);
+        const frame = await super._renderFrame(options);
+        frame.querySelector(".window-resize-handle")?.insertAdjacentHTML("beforeend", '<i class="fa-solid fa-left-right fa-rotate-by" inert></i>');
+        return frame;
     }
 
-    async _render(force, options)
+    async _renderHTML()
     {
-        await super._render(force, options);
-        const root = this.element[0];
+        return (await foundry.applications.handlebars.renderTemplate(`modules/${MODULE_ID}/templates/lcp-debug-diff.html`, {})).trim();
+    }
+
+    _replaceHTML(result, content)
+    {
+        content.innerHTML = result;
+    }
+
+    async _onRender(context, options)
+    {
+        await super._onRender(context, options);
+        const root = this.element;
         if (!root || root.dataset.lcpDiffWired === "1")
             return;
         root.dataset.lcpDiffWired = "1";
@@ -502,7 +371,7 @@ class LcpDebugDiffApp extends Application
 
     _outEl()
     {
-        return this.element[0]?.querySelector(".lcp-diff-output");
+        return this.element?.querySelector(".lcp-diff-output");
     }
 
     async _runCompare(mode = "parsed")
@@ -512,11 +381,11 @@ class LcpDebugDiffApp extends Application
             return;
         if (!this._pickedA || !this._pickedB)
         {
-            out.innerHTML = '<span style="color:#d56565">Pick both files first.</span>';
+            out.innerHTML = await statusHtml("Pick both files first.", true);
             return;
         }
         const label = mode === "simulated" ? "Simulating import (no compendium write)…" : "Translating + parsing…";
-        out.innerHTML = `<em>${label}</em>`;
+        out.innerHTML = await statusHtml(label);
         try
         {
             const resultA = await loadLcpAsBuckets(this._pickedA, mode);
@@ -525,13 +394,13 @@ class LcpDebugDiffApp extends Application
             this._lastB = resultB;
             this._lastMode = mode;
             this._lastDiff = diffBuckets(resultA.buckets, resultB.buckets);
-            out.innerHTML = renderDiffHtml(resultA.manifest, resultB.manifest, this._lastDiff, mode);
+            out.innerHTML = await renderDiffHtml(resultA.manifest, resultB.manifest, this._lastDiff, mode);
             console.log(`lancer-npc-import | lcp-diff | result (${mode})`, { a: resultA, b: resultB, diff: this._lastDiff });
         }
         catch (e)
         {
             console.error("lancer-npc-import | lcp-diff | failed", e);
-            out.innerHTML = `<span style="color:#d56565">Error: ${escapeHtml(e.message)}</span>`;
+            out.innerHTML = await statusHtml(`Error: ${e.message ?? ""}`, true);
         }
     }
 
@@ -543,10 +412,10 @@ class LcpDebugDiffApp extends Application
         const file = this._pickedA ?? this._pickedB;
         if (!file)
         {
-            out.innerHTML = '<span style="color:#d56565">Pick at least one LCP (slot A) first.</span>';
+            out.innerHTML = await statusHtml("Pick at least one LCP (slot A) first.", true);
             return;
         }
-        out.innerHTML = `<em>Parsing then simulating import on ${escapeHtml(file.name)}…</em>`;
+        out.innerHTML = await statusHtml(`Parsing then simulating import on ${file.name}…`);
         try
         {
             const parsed = await parsePackOnly(file);
@@ -555,7 +424,7 @@ class LcpDebugDiffApp extends Application
             this._lastB = simulated;
             this._lastMode = "single";
             this._lastDiff = diffBuckets(parsed.buckets, simulated.buckets);
-            out.innerHTML = renderDiffHtml(parsed.manifest, simulated.manifest, this._lastDiff, "simulated");
+            out.innerHTML = await renderDiffHtml(parsed.manifest, simulated.manifest, this._lastDiff, "simulated");
             console.log("lancer-npc-import | lcp-diff | single-file (parsed vs sim)", {
                 file: file.name,
                 parsed,
@@ -566,7 +435,7 @@ class LcpDebugDiffApp extends Application
         catch (e)
         {
             console.error("lancer-npc-import | lcp-diff | failed", e);
-            out.innerHTML = `<span style="color:#d56565">Error: ${escapeHtml(e.message)}</span>`;
+            out.innerHTML = await statusHtml(`Error: ${e.message ?? ""}`, true);
         }
     }
 
@@ -633,22 +502,11 @@ export async function openLcpDebugDiff()
     new LcpDebugDiffApp().render(true);
 }
 
-export class LcpDebugDiffMenu extends FormApplication
+export class LcpDebugDiffMenu extends ApplicationV2
 {
-    static get defaultOptions()
-    {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            id: "lcp-debug-diff-menu",
-            template: "templates/sidebar/dialog.html",
-            title: "LCP Debug Diff",
-            popOut: false
-        });
-    }
-    render(_force, _options)
+    async render()
     {
         openLcpDebugDiff();
         return this;
     }
-    async close(_options) { return; }
-    async _updateObject() {}
 }

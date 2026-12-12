@@ -16,67 +16,18 @@ import { retrogradeArt, actorArt } from "./frame-art.js";
 import { escapeHtml, getModuleSetting, MODULE_ID } from "./utils.js";
 import { isLoggedIn, getEmail } from "./auth/cognito-auth.js";
 import { CompconLoginDialog } from "./auth/login-dialog.js";
+import { NpciDialog } from "./npci-dialog.js";
+import { renderNpciTemplateSync } from "./npci-templates.js";
 
-function _loginStatusHtml()
-{
-    if (isLoggedIn())
-    {
-        const email = foundry.utils.escapeHTML?.(getEmail()) ?? getEmail();
-        return `
-            <div class="compcon-auth-status compcon-auth-status--in">
-                <i class="fas fa-check-circle"></i>
-                <span>Signed in as <strong>${email}</strong></span>
-                <button type="button" class="compcon-auth-btn" data-action="auth">Change account</button>
-            </div>`;
-    }
-    return `
-        <div class="compcon-auth-status compcon-auth-status--out">
-            <i class="fas fa-sign-in-alt"></i>
-            <span>Sign in to use your Comp/Con cloud.</span>
-            <button type="button" class="compcon-auth-btn" data-action="auth">Sign in</button>
-        </div>`;
-}
-
-export class ActorImportDialog extends Dialog
+export class ActorImportDialog extends NpciDialog
 {
     constructor()
     {
         const loggedIn = isLoggedIn();
-        const isGM = !!game.user?.isGM;
-        const cloudCardClass = loggedIn ? "lancer-item-card" : "lancer-item-card lancer-item-card--disabled";
-        const cloudCardTitle = loggedIn ? "" : 'title="Sign in to use the Comp/Con cloud"';
 
         super({
             title: "Comp/Con Sync",
-            content: `
-                <div class="lancer-dialog-base">
-                    <div class="lancer-dialog-header">
-                        <div class="lancer-dialog-title">COMP/CON SYNC // SOURCE SELECTION</div>
-                        <div class="lancer-dialog-subtitle">${isGM ? "Pilots and NPCs" : "Pilots"}, JSON or Comp/Con cloud</div>
-                    </div>
-                    <div class="compcon-auth-row">${_loginStatusHtml()}</div>
-                    <div class="lancer-items-grid">
-                        <div class="lancer-item-card" data-action="files">
-                            <div class="lancer-item-icon"><i class="fas fa-file-upload"></i></div>
-                            <div class="lancer-item-content">
-                                <div class="lancer-item-name">Import from JSON File(s)</div>
-                                <div class="lancer-item-details">${isGM ? "Auto-detects pilot or NPC per file" : "Pilot files"}</div>
-                            </div>
-                        </div>
-                        <div class="${cloudCardClass}" data-action="compcon" ${cloudCardTitle}>
-                            <div class="lancer-item-icon"><i class="mdi mdi-cloud-sync"></i></div>
-                            <div class="lancer-item-content">
-                                <div class="lancer-item-name">Comp/Con Cloud</div>
-                                <div class="lancer-item-details">${isGM ? "Import or export pilots and NPCs" : "Import or export your pilots"}</div>
-                            </div>
-                        </div>
-                    </div>
-                    ${isGM ? `<div class="lancer-info-box">
-                        <i class="fas fa-info-circle"></i>
-                        <span><strong>Note:</strong> Custom tier NPCs will have their class modified with custom stats. Choose scaling mode when importing.</span>
-                    </div>` : ""}
-                </div>
-            `,
+            content: renderNpciTemplateSync("npc/source.html", { loggedIn, isGM: !!game.user?.isGM, email: loggedIn ? getEmail() : "" }),
             buttons: {},
             default: null,
             close: () => {}
@@ -87,10 +38,14 @@ export class ActorImportDialog extends Dialog
         });
     }
 
+    async _onRender(context, options)
+    {
+        await super._onRender(context, options);
+        this.activateListeners($(this.element.querySelector('.window-content').children));
+    }
+
     activateListeners(html)
     {
-        super.activateListeners(html);
-
         html.find('.compcon-auth-btn').click((event) =>
         {
             event.preventDefault();
@@ -280,18 +235,10 @@ function _featureRows(npc, actor, known, exporting = false)
     const rows = [...groups.values()]
         .filter(entry => entry.chips.length)
         .sort((a, b) => (a.key ? 0 : 1) - (b.key ? 0 : 1))
-        .map(entry => `
-            <div class="cc-lrow">
-                <span class="cc-mount-type">${kindIcon(entry.kind)}<span class="cc-mount-name">${panHtml(escapeHtml(entry.label))}${entry.kind ? `<small>${entry.kind}</small>` : ""}</span></span>
-                <div class="cc-chips">${entry.chips.join("")}</div>
-            </div>`);
+        .map(entry => ({ kindIcon: kindIcon(entry.kind), label: panHtml(escapeHtml(entry.label)), kind: entry.kind, chips: entry.chips.join("") }));
     if (!rows.length)
         return "";
-    return `
-        <div class="cc-sec">
-            <h5>Features</h5>
-            <div class="cc-loadout">${rows.join("")}</div>
-        </div>`;
+    return renderNpciTemplateSync("npc/features.html", { rows });
 }
 
 export function buildNPCSelectionPanel(npcs, knownLids = null)
@@ -325,56 +272,27 @@ export function buildNPCSelectionPanel(npcs, knownLids = null)
     };
 
     const chipLabels = { all: "All", ...NPC_STATUS };
-    const html = `
-        <div class="npc-panel cc-panel">
-            <div class="cc-toolbar">
-                <label class="cc-search">
-                    <i class="fas fa-search"></i>
-                    <input type="text" id="npc-search" placeholder="Search name, class, template, tag" autocomplete="off">
-                </label>
-                ${filterChipsHtml(NPC_FILTERS, chipLabels)}
-            </div>
-            <div class="cc-body">
-                <div class="cc-list npc-list">${_listHtml()}</div>
-                <div class="lancer-list-item cc-detail"><div class="cc-detail-scroll"></div></div>
-            </div>
-            <div class="cc-foot">
-                <div class="cc-seg" title="How custom stats apply across tiers. Used only when a selected NPC has custom stats.">
-                    <span>Custom stats</span>
-                    <button type="button" data-scale="scaled" title="Keeps the class tier increments">Scaled</button>
-                    <button type="button" data-scale="flat" title="Same stats at every tier">Flat</button>
-                </div>
-                <label class="cc-update"><input type="checkbox" id="npc-download-portraits"${state.download ? " checked" : ""}> Save portraits</label>
-                <a class="cc-link" data-action="select-shown">Select shown</a>
-                <a class="cc-link" data-action="clear">Clear</a>
-                <span class="cc-summary"></span>
-            </div>
-        </div>
-    `;
+    const html = renderNpciTemplateSync("npc/panel.html", {
+        filterChips: filterChipsHtml(NPC_FILTERS, chipLabels),
+        rows: entries.map(_rowView),
+        download: state.download
+    });
 
-    function _row(entry)
+    function _rowView(entry)
     {
         const { npc, index, statusKey, cmp } = entry;
         const names = npc.names || {};
         const actor = cmp.copies[0]?.actor || cmp.candidates[0] || null;
-        const dupe = entry.dupe ? `<i class="fas fa-clone cc-row-dupe" title="Listed twice in Comp/Con"></i>` : "";
-        return `
-            <div class="lancer-list-item cc-row cc-row-npc" data-index="${index}" data-st="${statusKey}" tabindex="0">
-                <span class="cc-stripe"></span>
-                <input type="checkbox" class="npc-checkbox" data-index="${index}">
-                ${_npcPortrait(npc, actor)}
-                <div class="cc-row-text">
-                    <div class="cc-row-name">${escapeHtml(npc.name)}</div>
-                    <div class="cc-row-sub">${escapeHtml([_npcTier(npc.json), names.className || npc.class].filter(Boolean).join(" · "))}</div>
-                </div>
-                <span class="cc-row-count">${dupe}${cmp.count > 1 ? `×${cmp.count}` : ""}</span>
-                <span class="cc-dot" data-st="${statusKey}" title="${NPC_STATUS[statusKey]}"></span>
-            </div>`;
-    }
-
-    function _listHtml()
-    {
-        return `${entries.map(_row).join("")}<div class="cc-empty lancer-hidden">No NPCs match.</div>`;
+        return {
+            index,
+            statusKey,
+            statusLabel: NPC_STATUS[statusKey],
+            portrait: _npcPortrait(npc, actor),
+            name: npc.name,
+            sub: [_npcTier(npc.json), names.className || npc.class].filter(Boolean).join(" · "),
+            dupe: entry.dupe,
+            count: cmp.count > 1 ? `×${cmp.count}` : ""
+        };
     }
 
     function _exporting()
@@ -466,23 +384,18 @@ export function buildNPCSelectionPanel(npcs, knownLids = null)
     {
         const chosen = _unlinkActor(entry);
         const candidates = entry.cmp.candidates;
-        const radio = (value, checked, body) => `
-            <label class="cc-choice">
-                <input type="radio" name="npc-unlink-${entry.index}" class="npc-unlink" value="${escapeHtml(value)}"${checked ? " checked" : ""}>
-                <span>${body}</span>
-            </label>`;
-        const options = candidates.map(actor =>
-        {
-            const meta = [`T${actor.system?.tier ?? "?"}`, actor.folder?.name].filter(Boolean).join(" · ");
-            const name = chipHtml(null, null, "cc-actor-name", "", `<b>${escapeHtml(actor.name)}</b>`, actor.uuid);
-            return radio(actor.id, chosen === actor, `Link ${name} <small>${escapeHtml(meta)}</small> and update it`);
-        }).join("");
-        return `
-            <div class="cc-info" data-st="unl">
-                <div>Not linked. ${candidates.length === 1 ? "An actor has" : `${candidates.length} actors have`} this name but no Comp/Con ID.</div>
-                ${options}
-                ${radio("new", !chosen, "Create a new actor")}
-            </div>`;
+        const options = candidates.map(actor => ({
+            value: actor.id,
+            checked: chosen === actor,
+            chip: chipHtml(null, null, "cc-actor-name", "", `<b>${escapeHtml(actor.name)}</b>`, actor.uuid),
+            meta: [`T${actor.system?.tier ?? "?"}`, actor.folder?.name].filter(Boolean).join(" · ")
+        }));
+        options.push({ value: "new", checked: !chosen });
+        return renderNpciTemplateSync("npc/unlink.html", {
+            index: entry.index,
+            intro: candidates.length === 1 ? "An actor has" : `${candidates.length} actors have`,
+            options
+        });
     }
 
     function _copiesSection(entry, target)
@@ -495,19 +408,16 @@ export function buildNPCSelectionPanel(npcs, knownLids = null)
         const refTitle = exporting ? "Exports from this copy. The diff below compares against it." : "The diff below compares against this copy.";
         const rows = copies.map(copy =>
         {
-            const ref = copy.actor === target;
             const folder = copy.actor.folder?.name ? ` <small>${escapeHtml(copy.actor.folder.name)}</small>` : "";
-            const input = exporting
-                ? `<input type="radio" name="npc-source-${entry.index}" class="npc-source" data-actor="${escapeHtml(copy.actor.id)}"${ref ? " checked" : ""}>`
-                : `<input type="checkbox" class="npc-copy" data-actor="${escapeHtml(copy.actor.id)}"${picked && !_off(entry).has(copy.actor.id) ? " checked" : ""}>`;
-            return `
-                <label class="cc-copy${ref ? " cc-copy-ref" : ""}"${ref ? ` title="${refTitle}"` : ""}>
-                    ${input}
-                    ${chipHtml(null, null, "cc-actor-name", "", `${escapeHtml(copy.actor.name)}${folder}`, copy.actor.uuid)}
-                    <span class="cc-copy-sum">${copy.changes.length ? plural(copy.changes.length, "change") : "same as Comp/Con"}</span>
-                </label>`;
-        }).join("");
-        return `<div class="cc-sec"><h5>Copies in Foundry</h5><div class="cc-copies">${rows}</div></div>`;
+            return {
+                id: copy.actor.id,
+                ref: copy.actor === target,
+                checked: picked && !_off(entry).has(copy.actor.id),
+                chip: chipHtml(null, null, "cc-actor-name", "", `${escapeHtml(copy.actor.name)}${folder}`, copy.actor.uuid),
+                summary: copy.changes.length ? plural(copy.changes.length, "change") : "same as Comp/Con"
+            };
+        });
+        return renderNpciTemplateSync("npc/copies.html", { index: entry.index, exporting, refTitle, rows });
     }
 
     function _dossier(entry)
@@ -523,14 +433,6 @@ export function buildNPCSelectionPanel(npcs, knownLids = null)
         const raw = _changesFor(entry, target);
         const changes = exporting ? raw.map(mirrorChange) : raw;
 
-        const tierLabel = exporting && target ? `T${target.system?.tier ?? "?"}` : _npcTier(json);
-        const tags = [`<span class="cc-tag cc-tag-ll">${_tierIcon(json)}${escapeHtml(tierLabel)}</span>`];
-        if (npc.custom && json.tier !== "custom")
-            tags.push(`<span class="cc-tag">Custom stats</span>`);
-        if (npc.tag)
-            tags.push(`<span class="cc-tag">${escapeHtml(npc.tag)}</span>`);
-        tags.push(`<span class="cc-pill" data-st="${entry.statusKey}">${NPC_STATUS[entry.statusKey]}${!exporting && cmp.count > 1 ? ` ×${cmp.count}` : ""}</span>`);
-
         const statChanges = new Map(raw.filter(change => change.stat).map(change => [change.stat, change]));
         const stats = json.stats || {};
         const grid = NPC_STAT_GRID
@@ -538,68 +440,51 @@ export function buildNPCSelectionPanel(npcs, knownLids = null)
             .map(([key, label, icon]) =>
             {
                 const change = statChanges.get(key);
-                const value = exporting && change ? change.world : stats[key];
-                const was = exporting ? stats[key] : change?.world;
-                return `<span${change ? ` class="cc-stat-changed"` : ""}><b class="cc-stat-lab">${_statIcon(icon, stats[key])}${label}</b>${escapeHtml(value)}${change ? `<em>was ${escapeHtml(was || "none")}</em>` : ""}</span>`;
-            }).join("");
+                return {
+                    changed: !!change,
+                    icon: _statIcon(icon, stats[key]),
+                    label,
+                    value: exporting && change ? change.world : stats[key],
+                    was: (exporting ? stats[key] : change?.world) || "none"
+                };
+            });
 
-        let body = "";
-        if (!exporting && known && json.class && !known.has(json.class))
-            body += `<div class="cc-warn"><i class="fas fa-exclamation-triangle"></i><div><b>Class not found.</b> ${escapeHtml(names.className || json.class)} is not in your compendiums (missing LCP?). The import cannot build this NPC.</div></div>`;
         const missing = known
             ? [...npcCloudTemplates(json, names), ...npcCloudFeatures(json, names)].filter(item => !known.has(item.id)).length
             : 0;
-        if (missing)
-            body += `<div class="cc-info cc-info-missing"><i class="fas fa-circle-exclamation cc-missing"></i> ${plural(missing, "item")} not in your compendiums or world items (missing LCP?). The import skips ${missing === 1 ? "it" : "them"}.</div>`;
-        if (entry.dupe)
-            body += `<div class="cc-warn cc-warn-dupe"><i class="fas fa-clone"></i><div>Listed twice in Comp/Con. Both entries import into the same actors, pick one.</div></div>`;
-
-        if (exporting)
-        {
-            if (entry.statusKey === "ok")
-                body += `<div class="cc-info" data-st="ok">No changes. Nothing to export.</div>`;
-        }
-        else if (replace)
-            body += `<div class="cc-info" data-st="mod">Imports into <b>${escapeHtml(replace.targetActor.name)}</b>${replace.keepName ? " and keeps its name" : ""}. <a class="cc-link" data-action="cancel-replace">Cancel</a></div>`;
-        else if (entry.statusKey === "new")
-            body += `<div class="cc-info" data-st="new">Not in Foundry. Creates a new NPC.</div>`;
-        else if (entry.statusKey === "unl")
-            body += _unlinkBox(entry);
-        else if (entry.statusKey === "ok")
-            body += `<div class="cc-info" data-st="ok">No changes.</div>`;
-
-        if (state.picked.has(entry.index))
-        {
-            const plan = exporting ? `Updates the Comp/Con NPC from ${target?.name || "the Foundry actor"}.` : _planText(entry);
-            body += `<div class="cc-plan"><i class="fas ${words.icon}"></i><span>${escapeHtml(plan)}</span></div>`;
-        }
-        if (!exporting && !replace)
-            body += `<div class="cc-alt"><a class="cc-link" data-action="retarget">Import into another actor…</a></div>`;
-
         const headline = changes.filter(change => !change.stat && change.field !== "Template" && change.field !== "Feature");
-        if (headline.length)
-            body += `<div class="cc-sec"><h5>${words.changes}</h5>${changesTable(headline, exporting)}</div>`;
-        body += _copiesSection(entry, target);
         const templates = exporting
             ? (target?.items || []).filter(item => item.type === "npc_template").map(item => ({ label: item.name, lid: item.system?.lid || "", uuid: item.uuid }))
             : npcCloudTemplates(json, names).map(template => ({ label: template.name, lid: template.id }));
-        body += diffChips("Templates", templates, "Template", changes, known, { tip: NPC_MISSING_TIP, icon: iconHtml(ICON.template), words });
-        body += _featureRows(npc, target, known, exporting);
+        const plan = exporting ? `Updates the Comp/Con NPC from ${target?.name || "the Foundry actor"}.` : _planText(entry);
 
-        const classChip = json.class
-            ? `${chipHtml(known, json.class, "", "", escapeHtml(names.className || json.class))}${missingMark(known, json.class, NPC_MISSING_TIP)}`
-            : "No class";
-        return `
-            <div class="cc-top">
-                ${_npcPortrait(npc, target || cmp.candidates[0], "cc-pt-lg")}
-                <div class="cc-id">
-                    <h4>${escapeHtml(npc.name)}</h4>
-                    <div class="cc-mech-frame">${classChip}${names.role ? ` · ${escapeHtml(names.role)}` : ""}</div>
-                    <div class="cc-tags">${tags.join("")}</div>
-                </div>
-            </div>
-            ${grid ? `<div class="cc-hase cc-npc-stats">${grid}</div>` : ""}
-            ${body}`;
+        return renderNpciTemplateSync("npc/dossier.html", {
+            portrait: _npcPortrait(npc, target || cmp.candidates[0], "cc-pt-lg"),
+            name: npc.name,
+            classChip: json.class ? `${chipHtml(known, json.class, "", "", escapeHtml(names.className || json.class))}${missingMark(known, json.class, NPC_MISSING_TIP)}` : "",
+            role: names.role,
+            tierIcon: _tierIcon(json),
+            tierLabel: exporting && target ? `T${target.system?.tier ?? "?"}` : _npcTier(json),
+            customStats: npc.custom && json.tier !== "custom",
+            tag: npc.tag,
+            statusKey: entry.statusKey,
+            statusLabel: `${NPC_STATUS[entry.statusKey]}${!exporting && cmp.count > 1 ? ` ×${cmp.count}` : ""}`,
+            grid,
+            classMissing: !exporting && known && json.class && !known.has(json.class) ? (names.className || json.class) : "",
+            missing: missing ? { text: plural(missing, "item"), pronoun: missing === 1 ? "it" : "them" } : null,
+            dupe: entry.dupe,
+            exportOk: exporting && entry.statusKey === "ok",
+            replace: !exporting && replace ? { name: replace.targetActor.name, keepName: replace.keepName } : null,
+            isNew: !exporting && !replace && entry.statusKey === "new",
+            unlink: !exporting && !replace && entry.statusKey === "unl" ? _unlinkBox(entry) : "",
+            ok: !exporting && !replace && entry.statusKey === "ok",
+            plan: state.picked.has(entry.index) ? { icon: words.icon, text: plan } : null,
+            retarget: !exporting && !replace,
+            headline: headline.length ? { title: words.changes, table: changesTable(headline, exporting) } : null,
+            copies: _copiesSection(entry, target),
+            templates: diffChips("Templates", templates, "Template", changes, known, { tip: NPC_MISSING_TIP, icon: iconHtml(ICON.template), words }),
+            features: _featureRows(npc, target, known, exporting)
+        });
     }
 
     function summary()
@@ -636,7 +521,7 @@ export function buildNPCSelectionPanel(npcs, knownLids = null)
         function renderDetail()
         {
             const entry = focused();
-            $detail.html(entry ? _dossier(entry) : `<div class="cc-info">No NPC selected.</div>`);
+            $detail.html(entry ? _dossier(entry) : renderNpciTemplateSync("npc/no-selection.html"));
             if (shownFocus !== state.focus)
             {
                 $detail.scrollTop(0);

@@ -1,0 +1,35 @@
+<div class="npc-panel cc-panel">
+    <div class="cc-toolbar">
+        <label class="cc-search">
+            <i class="fas fa-search"></i>
+            <input type="text" id="npc-search" placeholder="Search name, class, template, tag" autocomplete="off">
+        </label>
+        {{{filterChips}}}
+    </div>
+    <div class="cc-body">
+        <div class="cc-list npc-list">{{#each rows}}
+            <div class="lancer-list-item cc-row cc-row-npc" data-index="{{index}}" data-st="{{statusKey}}" tabindex="0">
+                <span class="cc-stripe"></span>
+                <input type="checkbox" class="npc-checkbox" data-index="{{index}}">
+                {{{portrait}}}
+                <div class="cc-row-text">
+                    <div class="cc-row-name">{{name}}</div>
+                    <div class="cc-row-sub">{{sub}}</div>
+                </div>
+                <span class="cc-row-count">{{#if dupe}}<i class="fas fa-clone cc-row-dupe" title="Listed twice in Comp/Con"></i>{{/if}}{{count}}</span>
+                <span class="cc-dot" data-st="{{statusKey}}" title="{{statusLabel}}"></span>
+            </div>{{/each}}<div class="cc-empty lancer-hidden">No NPCs match.</div></div>
+        <div class="lancer-list-item cc-detail"><div class="cc-detail-scroll"></div></div>
+    </div>
+    <div class="cc-foot">
+        <div class="cc-seg" title="How custom stats apply across tiers. Used only when a selected NPC has custom stats.">
+            <span>Custom stats</span>
+            <button type="button" data-scale="scaled" title="Keeps the class tier increments">Scaled</button>
+            <button type="button" data-scale="flat" title="Same stats at every tier">Flat</button>
+        </div>
+        <label class="cc-update"><input type="checkbox" id="npc-download-portraits"{{#if download}} checked{{/if}}> Save portraits</label>
+        <a class="cc-link" data-action="select-shown">Select shown</a>
+        <a class="cc-link" data-action="clear">Clear</a>
+        <span class="cc-summary"></span>
+    </div>
+</div>

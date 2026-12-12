@@ -1,39 +1,15 @@
 import { login, logout, isLoggedIn, getEmail } from "./cognito-auth.js";
+import { NpciDialog } from "../npci-dialog.js";
+import { renderNpciTemplateSync } from "../npci-templates.js";
 
-export class CompconLoginDialog extends Dialog
+export class CompconLoginDialog extends NpciDialog
 {
     constructor(onSuccess)
     {
         const loggedIn = isLoggedIn();
         const currentEmail = getEmail();
 
-        const content = `
-            <div class="lancer-dialog-base compcon-login-body">
-                <div class="lancer-dialog-header">
-                    <div class="lancer-dialog-title">COMP/CON SIGN IN</div>
-                    <div class="lancer-dialog-subtitle">${loggedIn
-        ? `Signed in as <strong>${foundry.utils.escapeHTML?.(currentEmail) ?? currentEmail}</strong>`
-        : "Sign in with your Comp/Con account to browse cloud NPCs"}</div>
-                </div>
-
-                <div class="lancer-info-box">
-                    <i class="fas fa-info-circle"></i>
-                    <span>Lancer system v2.12 removed the built-in Comp/Con login. We talk to AWS Cognito directly. Your password is never stored, only a refresh token.</span>
-                </div>
-
-                <div class="compcon-login-fields" style="display: grid; gap: 8px; margin-top: 10px;">
-                    <label style="display: grid; gap: 4px;">
-                        <span>Email</span>
-                        <input type="email" id="compcon-email" value="${foundry.utils.escapeHTML?.(currentEmail) ?? currentEmail}" autocomplete="username" required>
-                    </label>
-                    <label style="display: grid; gap: 4px;">
-                        <span>Password</span>
-                        <input type="password" id="compcon-password" autocomplete="current-password" required>
-                    </label>
-                    <div id="compcon-login-error" style="color: #c33; min-height: 1.2em; font-size: 0.9em;"></div>
-                </div>
-            </div>
-        `;
+        const content = renderNpciTemplateSync("auth/login.html", { loggedIn, email: currentEmail });
 
         const buttons = {
             signin: {
@@ -76,20 +52,25 @@ export class CompconLoginDialog extends Dialog
         this._onSuccess = onSuccess;
     }
 
+    async _onRender(context, options)
+    {
+        await super._onRender(context, options);
+        this.activateListeners($(this.element.querySelector('.window-content').children));
+    }
+
     activateListeners(html)
     {
-        super.activateListeners(html);
-
         const $err = html.find('#compcon-login-error');
         const $email = html.find('#compcon-email');
         const $password = html.find('#compcon-password');
-        const $signin = html.closest('.app').find('button[data-button="signin"]');
+        const $signin = $(this.element).find('button[data-button="signin"]');
 
         html.find('input').on('keydown', (event) =>
         {
             if (event.key === 'Enter')
             {
                 event.preventDefault();
+                event.stopPropagation();
                 $signin.trigger('click');
             }
         });

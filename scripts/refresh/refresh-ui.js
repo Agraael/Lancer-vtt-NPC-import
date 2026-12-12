@@ -7,7 +7,9 @@ import {
     prefetchPackDocs
 } from "./refresh-core.js";
 import { loadLcpFile } from "./refresh-lcp-file.js";
-import { escapeHtml, getModuleSetting, setModuleSetting } from "../utils.js";
+import { getModuleSetting, setModuleSetting } from "../utils.js";
+import { NpciDialog } from "../npci-dialog.js";
+import { renderNpciTemplateSync } from "../npci-templates.js";
 
 const STATUS_LABELS = {
     synced: "Synced",
@@ -17,6 +19,8 @@ const STATUS_LABELS = {
 };
 
 const ACTIONABLE = new Set(["modified", "unlinked"]);
+const TOTAL_SUFFIXES = { modified: "", unlinked: "", synced: "", missing: " miss" };
+const ACTOR_SUFFIXES = { modified: " mod", unlinked: " unl", synced: " ok", missing: " missing" };
 
 class RefreshProgressDialog
 {
@@ -31,7 +35,7 @@ class RefreshProgressDialog
     open(initialLabel = "Working...")
     {
         this.label = initialLabel;
-        this.dialog = new Dialog({
+        this.dialog = new NpciDialog({
             title: "Refresh: scanning",
             content: this.#html(),
             buttons: {},
@@ -50,7 +54,7 @@ class RefreshProgressDialog
         this.total = total;
         if (label)
             this.label = label;
-        const root = this.dialog?.element?.[0];
+        const root = this.dialog?.element;
         if (!root)
             return;
         const percent = total ? Math.round((current / total) * 100) : 0;
@@ -77,13 +81,7 @@ class RefreshProgressDialog
 
     #html()
     {
-        return `
-            <div class="refresh-progress">
-                <div class="refresh-progress-label">${escapeHtml(this.label)}</div>
-                <div class="refresh-progress-bar"><div class="refresh-progress-fill" style="width:0%"></div></div>
-                <div class="refresh-progress-counts">${this.current} / ${this.total}</div>
-            </div>
-        `;
+        return renderNpciTemplateSync("refresh/progress.html", { label: this.label, current: this.current, total: this.total });
     }
 }
 
@@ -115,29 +113,12 @@ class RefreshPackPicker
             const actorSelected = new Set(savedActor);
             const folderSelected = new Set(savedFolders);
 
-            const renderRow = (pack, selected) => `
-                <label class="refresh-pack-row">
-                    <input type="checkbox" data-collection="${escapeHtml(pack.collection)}" ${selected ? "checked" : ""}>
-                    <span class="refresh-pack-label">${escapeHtml(pack.metadata.label)}</span>
-                    <span class="refresh-pack-source">${escapeHtml(pack.metadata.packageName || pack.metadata.system || "")}</span>
-                </label>
-            `;
-
-            const itemSection = `
-                <div class="refresh-pack-section" data-kind="item">
-                    <div class="refresh-pack-section-header">
-                        <span><i class="fas fa-cube"></i> Item compendiums <em class="refresh-pack-required">required</em></span>
-                        <span class="refresh-pack-bulk">
-                            <button type="button" data-bulk="all">All</button>
-                            <button type="button" data-bulk="none">None</button>
-                        </span>
-                    </div>
-                    <div class="refresh-pack-hint">Source of truth. Each actor item is compared to its match in these packs.</div>
-                    <div class="refresh-pack-list">
-                        ${itemPacks.map(pack => renderRow(pack, itemSelected.has(pack.collection))).join("")}
-                    </div>
-                </div>
-            `;
+            const packRow = (pack, selected) => ({
+                collection: pack.collection,
+                label: pack.metadata.label,
+                source: pack.metadata.packageName || pack.metadata.system || "",
+                checked: selected
+            });
 
             const actorFolders = mode === "all"
                 ? game.folders.filter(folder => folder.type === "Actor")
@@ -168,96 +149,24 @@ class RefreshPackPicker
             const folderRows = folderTree
                 .map(({ folder, depth }) => ({ folder, depth, count: countActorsInFolder(folder.id) }))
                 .filter(({ count }) => count > 0)
-                .map(({ folder, depth, count }) =>
-                {
-                    const checked = folderSelected.has(folder.id);
-                    return `
-                        <label class="refresh-pack-row refresh-folder-row" style="padding-left:${4 + depth * 14}px">
-                            <input type="checkbox" data-folder="${escapeHtml(folder.id)}" ${checked ? "checked" : ""}>
-                            <span class="refresh-pack-label"><i class="fas fa-folder"></i> ${escapeHtml(folder.name)}</span>
-                            <span class="refresh-pack-source">${count} actor(s)</span>
-                        </label>
-                    `;
-                }).join("");
+                .map(({ folder, depth, count }) => ({ id: folder.id, name: folder.name, padding: 4 + depth * 14, count, checked: folderSelected.has(folder.id) }));
 
             const noFolderCount = mode === "all" ? countActorsInFolder(RefreshPackPicker.NOFOLDER_ID) : 0;
-            const noFolderRow = noFolderCount > 0 ? `
-                <label class="refresh-pack-row refresh-folder-row">
-                    <input type="checkbox" data-folder="${RefreshPackPicker.NOFOLDER_ID}" ${folderSelected.has(RefreshPackPicker.NOFOLDER_ID) ? "checked" : ""}>
-                    <span class="refresh-pack-label"><i class="fas fa-folder-open"></i> (No folder)</span>
-                    <span class="refresh-pack-source">${noFolderCount} actor(s)</span>
-                </label>
-            ` : "";
 
-            const worldGroup = (folderTree.length || noFolderCount > 0)
-                ? `
-                    <div class="refresh-pack-group-header">World actors (by folder)</div>
-                    ${folderRows}
-                    ${noFolderRow}
-                `
-                : `<div class="refresh-pack-empty">No world actors.</div>`;
-
-            const packGroup = actorPacks.length
-                ? `
-                    <div class="refresh-pack-group-header">Actor compendiums</div>
-                    ${actorPacks.map(pack => renderRow(pack, actorSelected.has(pack.collection))).join("")}
-                `
-                : "";
-
-            const actorSection = mode === "all" ? `
-                <div class="refresh-pack-section" data-kind="actor">
-                    <div class="refresh-pack-section-header">
-                        <span><i class="fas fa-user"></i> Actor scan targets</span>
-                        <span class="refresh-pack-bulk">
-                            <button type="button" data-bulk="all">All</button>
-                            <button type="button" data-bulk="none">None</button>
-                        </span>
-                    </div>
-                    <div class="refresh-pack-hint">Pick folders from the sidebar tab and/or actor compendiums.</div>
-                    <div class="refresh-pack-list">
-                        ${worldGroup}
-                        ${packGroup}
-                    </div>
-                </div>
-            ` : "";
-
-            const lcpSection = `
-                <div class="refresh-pack-section refresh-lcp-section">
-                    <div class="refresh-pack-section-header">
-                        <span><i class="fas fa-file-archive"></i> LCP file <em class="refresh-pack-optional">optional</em></span>
-                    </div>
-                    <div class="refresh-pack-hint">Restrict the refresh to LIDs from a single .lcp / .json file.</div>
-                    <div class="refresh-lcp-row">
-                        <button type="button" class="refresh-lcp-pick" data-act="lcp-pick">
-                            <i class="fas fa-folder-open"></i> Choose .lcp / .json file...
-                        </button>
-                        <button type="button" class="refresh-lcp-clear" data-act="lcp-clear">Clear</button>
-                        <input type="file" class="refresh-lcp-input" accept=".lcp,.zip,.json" style="display:none">
-                    </div>
-                    <div class="refresh-lcp-status">No LCP file loaded - scan covers every selected compendium item.</div>
-                </div>
-            `;
-
-            const columns = mode === "all"
-                ? `<div class="refresh-pack-columns">${itemSection}${actorSection}</div>`
-                : itemSection;
-
-            const content = `
-                <div class="lancer-dialog-base lancer-refresh-content">
-                    <div class="lancer-dialog-header">
-                        <div class="lancer-dialog-title">REFRESH // PICK COMPENDIUMS</div>
-                        <div class="lancer-dialog-subtitle">Only the selected packs will be scanned</div>
-                    </div>
-                    ${lcpSection}
-                    ${columns}
-                </div>
-            `;
+            const content = renderNpciTemplateSync("refresh/picker.html", {
+                all: mode === "all",
+                itemRows: itemPacks.map(pack => packRow(pack, itemSelected.has(pack.collection))),
+                folderRows,
+                noFolder: noFolderCount > 0 ? { id: RefreshPackPicker.NOFOLDER_ID, count: noFolderCount, checked: folderSelected.has(RefreshPackPicker.NOFOLDER_ID) } : null,
+                hasWorld: folderTree.length > 0 || noFolderCount > 0,
+                actorRows: actorPacks.map(pack => packRow(pack, actorSelected.has(pack.collection)))
+            });
 
             let lcpLids = null;
             let lcpLabel = null;
 
             let resolved = false;
-            const dialog = new Dialog({
+            const dialog = new NpciDialog({
                 title: "Refresh: select compendiums",
                 content,
                 buttons: {
@@ -301,6 +210,7 @@ class RefreshPackPicker
                     }
                 },
                 default: "confirm",
+                render: wirePicker,
                 close: () =>
                 {
                     if (!resolved)
@@ -315,10 +225,8 @@ class RefreshPackPicker
 
             dialog.render(true);
 
-            Hooks.once("renderDialog", (app, html) =>
+            function wirePicker(html)
             {
-                if (app !== dialog)
-                    return;
                 const root = html instanceof HTMLElement ? html : html[0];
                 root.querySelectorAll('[data-bulk]').forEach(btn =>
                 {
@@ -380,7 +288,7 @@ class RefreshPackPicker
                     lcpLabel = null;
                     setStatus("No LCP file loaded - scan covers every selected compendium item.", false);
                 });
-            });
+            }
         });
     }
 }
@@ -532,7 +440,7 @@ export class RefreshItemsDialog
             ? `Refresh items: ${this.targets[0].actor.name}`
             : `Refresh actors (${this.targets.length})`;
 
-        this.dialog = new Dialog({
+        this.dialog = new NpciDialog({
             title: titleText,
             content: this.#renderContent(),
             buttons: {
@@ -664,128 +572,15 @@ export class RefreshItemsDialog
 
     #renderContent()
     {
-        const sections = this.targets.map((target, targetIndex) => this.#renderActorSection(target, targetIndex)).join("");
-        const totals = this.#totalsLine();
-        return `
-            <div class="refresh-toolbar">
-                <div class="refresh-toolbar-row">
-                    <span class="refresh-toolbar-title">REFRESH ITEMS</span>
-                    <span class="refresh-toolbar-totals">${totals}</span>
-                </div>
-                <div class="refresh-toolbar-controls">
-                    <input type="text" class="refresh-search" placeholder="Filter by item name...">
-                    <button type="button" class="refresh-toolbar-btn" data-act="check-all">Check</button>
-                    <button type="button" class="refresh-toolbar-btn" data-act="uncheck-all">Uncheck</button>
-                    <button type="button" class="refresh-toolbar-btn" data-act="expand-all">Expand</button>
-                    <button type="button" class="refresh-toolbar-btn" data-act="collapse-all">Collapse</button>
-                </div>
-            </div>
-            <div class="refresh-actor-list">${sections}</div>
-        `;
-    }
-
-    #totalsLine()
-    {
-        const counts = { modified: 0, unlinked: 0, synced: 0, missing: 0 };
-        for (const target of this.targets)
-        {
-            for (const item of target.items)
-                if (counts[item.status] !== undefined)
-                    counts[item.status]++;
-        }
-        const parts = [];
-        if (counts.modified)
-            parts.push(`<span class="npc-status-badge modified">${counts.modified}</span>`);
-        if (counts.unlinked)
-            parts.push(`<span class="npc-status-badge unlinked">${counts.unlinked}</span>`);
-        if (counts.synced)
-            parts.push(`<span class="npc-status-badge synced">${counts.synced}</span>`);
-        if (counts.missing)
-            parts.push(`<span class="refresh-count-missing">${counts.missing} miss</span>`);
-        return parts.join(" ");
-    }
-
-    #renderActorSection(target, targetIndex)
-    {
-        const counts = this.#countsLine(target.items);
-        const lockedNote = target.locked
-            ? `<div class="lancer-info-box refresh-locked"><i class="fas fa-lock"></i><span>Pack is locked. Unlock it to refresh actors inside.</span></div>`
-            : "";
-        const rows = target.items
-            .map((entry, rowIndex) => this.#renderRow(entry, targetIndex, rowIndex, target.locked))
-            .join("");
-        return `
-            <div class="refresh-actor-section" data-target="${targetIndex}" data-expanded="0">
-                <div class="refresh-actor-summary" data-act="toggle-section">
-                    <span class="refresh-actor-toggle">▶</span>
-                    <span class="refresh-actor-name">${escapeHtml(target.actor.name)}</span>
-                    <span class="refresh-counts">${counts}</span>
-                </div>
-                <div class="refresh-actor-body" hidden>
-                    ${lockedNote}
-                    <div class="refresh-rows">${rows}</div>
-                </div>
-            </div>
-        `;
-    }
-
-    #countsLine(items)
-    {
-        const counts = { modified: 0, unlinked: 0, synced: 0, missing: 0 };
-        for (const item of items)
-            if (counts[item.status] !== undefined)
-                counts[item.status]++;
-        const parts = [];
-        if (counts.modified)
-            parts.push(`<span class="npc-status-badge modified">${counts.modified} mod</span>`);
-        if (counts.unlinked)
-            parts.push(`<span class="npc-status-badge unlinked">${counts.unlinked} unl</span>`);
-        if (counts.synced)
-            parts.push(`<span class="npc-status-badge synced">${counts.synced} ok</span>`);
-        if (counts.missing)
-            parts.push(`<span class="refresh-count-missing">${counts.missing} missing</span>`);
-        return parts.join(" ");
-    }
-
-    #renderRow(entry, targetIndex, rowIndex, locked)
-    {
-        const checkable = ACTIONABLE.has(entry.status) && !locked;
-        const checkbox = checkable
-            ? `<input type="checkbox" class="refresh-row-cb" data-target="${targetIndex}" data-row="${rowIndex}">`
-            : `<span class="refresh-row-cb-disabled"></span>`;
-
-        const badge = `<span class="npc-status-badge ${entry.status}">${STATUS_LABELS[entry.status] || entry.status}</span>`;
-        const expanded = entry.status !== "synced";
-        const diffBlock = entry.diff?.length
-            ? `<div class="refresh-diff">${entry.diff.map(diffEntry => this.#renderDiffLine(diffEntry)).join("")}</div>`
-            : "";
-        const warnBlock = entry.status === "unlinked"
-            ? `<div class="refresh-warn"><i class="fas fa-exclamation-triangle"></i> Replaces the item, changes its embedded id. Mech loadout slots may need re-linking.</div>`
-            : "";
-        const missingBlock = entry.status === "missing"
-            ? `<div class="refresh-missing">No compendium entry for LID <code>${escapeHtml(entry.lid || "")}</code></div>`
-            : "";
-        const body = (diffBlock || warnBlock || missingBlock)
-            ? `<div class="refresh-row-body" ${expanded ? "" : "hidden"}>${diffBlock}${warnBlock}${missingBlock}</div>`
-            : "";
-
-        return `
-            <div class="refresh-row" data-status="${entry.status}" data-expanded="${expanded ? "1" : "0"}">
-                <div class="refresh-row-summary">
-                    <span class="refresh-row-toggle" data-act="toggle-row">${body ? (expanded ? "▼" : "▶") : ""}</span>
-                    ${checkbox}
-                    ${badge}
-                    <span class="refresh-row-name" data-act="toggle-row">${escapeHtml(entry.actorItem.name)}</span>
-                    <span class="refresh-row-type">${escapeHtml(entry.actorItem.type)}</span>
-                </div>
-                ${body}
-            </div>
-        `;
-    }
-
-    #renderDiffLine(diff)
-    {
-        return `<div class="refresh-diff-line"><code>${escapeHtml(diff.path)}</code>: ${formatVal(diff.actor)} → ${formatVal(diff.pack)}</div>`;
+        return renderNpciTemplateSync("refresh/main.html", {
+            totals: countParts(this.targets.flatMap(target => target.items), TOTAL_SUFFIXES),
+            targets: this.targets.map((target, targetIndex) => ({
+                name: target.actor.name,
+                locked: target.locked,
+                counts: countParts(target.items, ACTOR_SUFFIXES),
+                rows: target.items.map(entry => rowView(entry, targetIndex, target.locked))
+            }))
+        });
     }
 
     async #apply(html)
@@ -866,16 +661,46 @@ function setSectionExpanded(section, expanded)
 }
 
 
-function formatVal(value)
+function valueView(value)
 {
     if (value === undefined)
-        return `<i class="refresh-val-missing">missing</i>`;
+        return { kind: "missing" };
     if (value === null)
-        return `<code>null</code>`;
+        return { kind: "code", text: "null" };
     const str = typeof value === "string" ? value : JSON.stringify(value);
     if (str.length > 80)
-    {
-        return `<span class="refresh-val-trunc" title="${escapeHtml(str)}">${escapeHtml(str.slice(0, 80))}…</span>`;
-    }
-    return `<code>${escapeHtml(str)}</code>`;
+        return { kind: "trunc", title: str, text: str.slice(0, 80) };
+    return { kind: "code", text: str };
+}
+
+function countParts(items, suffixes)
+{
+    const counts = { modified: 0, unlinked: 0, synced: 0, missing: 0 };
+    for (const item of items)
+        if (counts[item.status] !== undefined)
+            counts[item.status]++;
+    return Object.entries(counts)
+        .filter(([, count]) => count)
+        .map(([status, count]) => ({ cls: status === "missing" ? "refresh-count-missing" : `npc-status-badge ${status}`, text: `${count}${suffixes[status]}` }));
+}
+
+function rowView(entry, targetIndex, locked)
+{
+    const diff = (entry.diff ?? []).map(diffEntry => ({ path: diffEntry.path, actor: valueView(diffEntry.actor), pack: valueView(diffEntry.pack) }));
+    const unlinked = entry.status === "unlinked";
+    const missing = entry.status === "missing";
+    return {
+        status: entry.status,
+        label: STATUS_LABELS[entry.status] || entry.status,
+        checkable: ACTIONABLE.has(entry.status) && !locked,
+        targetIndex,
+        expanded: entry.status !== "synced",
+        hasBody: diff.length > 0 || unlinked || missing,
+        diff,
+        unlinked,
+        missing,
+        lid: entry.lid || "",
+        name: entry.actorItem.name,
+        type: entry.actorItem.type
+    };
 }

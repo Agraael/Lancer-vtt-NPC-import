@@ -1,0 +1,23 @@
+<div class="lancer-dialog-base cloud-actor-import">
+    <div class="lancer-dialog-header cc-sync-head">
+        <div class="cc-sync-titles">
+            <div class="lancer-dialog-title">COMP/CON IMPORT</div>
+            <div class="lancer-dialog-subtitle">{{countText}}</div>
+        </div>
+        <div class="cc-rail">{{> "modules/lancer-npc-import/templates/cloud/rail.html" rail}}</div>
+    </div>
+    <div class="cloud-import-tabs">
+        <button type="button" class="cloud-import-tab active" data-tab="pilots">
+            <i class="fas fa-user-astronaut"></i> Pilots <span class="cloud-tab-count">{{pilotCount}}</span>
+        </button>
+        {{#if isGM}}<button type="button" class="cloud-import-tab" data-tab="npcs">
+            <i class="fas fa-robot"></i> NPCs <span class="cloud-tab-count">{{npcCount}}</span>
+        </button>{{/if}}
+        <div class="cc-sync-mode">
+            <button type="button" class="active" data-mode="import"><i class="fas fa-download"></i> Import</button>
+            <button type="button" data-mode="export"><i class="fas fa-upload"></i> Export</button>
+        </div>
+    </div>
+    <div class="cloud-import-tabbody" data-tab-body="pilots">{{{pilotHtml}}}</div>
+    <div class="cloud-import-tabbody lancer-hidden" data-tab-body="npcs">{{{npcHtml}}}</div>
+</div>

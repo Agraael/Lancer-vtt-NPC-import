@@ -4,6 +4,8 @@ import { unwrapData } from "./v3-api.js";
 import { windowLog } from "./sync-log.js";
 import { normalizeNpcData, importSelectedNPCs } from "./npc-import-core.js";
 import { importSelectedPilots } from "./pilot-import-core.js";
+import { NpciDialog } from "./npci-dialog.js";
+import { renderNpciTemplate } from "./npci-templates.js";
 
 export function detectActorKind(json)
 {
@@ -27,42 +29,9 @@ export async function importFromFiles()
     let updateExisting = true;
     let manualReplace = false;
 
-    const scalingDialog = new Dialog({
+    const scalingDialog = new NpciDialog({
         title: "Import Options",
-        content: `
-            <div class="lancer-dialog-base">
-                <div class="lancer-dialog-header">
-                    <div class="lancer-dialog-title">FILE IMPORT // OPTIONS</div>
-                    <div class="lancer-dialog-subtitle">Choose import and scaling options</div>
-                </div>
-                <div style="margin-bottom: 15px;">
-                    <div class="lancer-toggle-card active" data-setting="update-existing" id="update-existing-card">
-                        <div class="lancer-toggle-card-icon"><i class="fas fa-check"></i></div>
-                        <div class="lancer-toggle-card-text">Update existing NPCs (keep token image & settings)</div>
-                        <input type="hidden" id="update-existing-files" value="true">
-                    </div>
-                    <div class="lancer-toggle-card" data-setting="manual-replace" id="manual-replace-card" title="Pick which actor each NPC overwrites instead of matching by LID. Optionally keep the actor's name.">
-                        <div class="lancer-toggle-card-icon"><i class="fas fa-times"></i></div>
-                        <div class="lancer-toggle-card-text">Pick target actor per NPC</div>
-                        <input type="hidden" id="manual-replace-files" value="false">
-                    </div>
-                </div>
-                <div class="lancer-section-title">Custom Tier Scaling Mode:</div>
-                <div class="lancer-scaling-cards" style="margin-bottom: 20px;">
-                    <div class="lancer-scaling-card selected" data-mode="scaled">
-                        <div class="lancer-scaling-card-icon"><i class="cci cci-accuracy"></i></div>
-                        <div class="lancer-scaling-card-name">Scaled</div>
-                        <div class="lancer-scaling-card-desc">Keep tier increments</div>
-                    </div>
-                    <div class="lancer-scaling-card" data-mode="flat">
-                        <div class="lancer-scaling-card-icon"><i class="cci cci-difficulty"></i></div>
-                        <div class="lancer-scaling-card-name">Flat</div>
-                        <div class="lancer-scaling-card-desc">Same stats all tiers</div>
-                    </div>
-                </div>
-                <input type="hidden" id="custom-tier-mode" value="scaled">
-            </div>
-        `,
+        content: await renderNpciTemplate("files/options.html"),
         buttons: {
             import: {
                 icon: '<i class="fas fa-file-upload"></i>',
@@ -130,39 +99,15 @@ export async function importFromFiles()
 
 export async function selectActorMappings(npcsToImport)
 {
+    const actors = game.actors.filter(actor => actor.type === 'npc').map(actor => ({
+        id: actor.id,
+        label: `${actor.name}  (${actor.system.class?.name || 'Unknown'})-(${actor.system.tier ? 'T' + actor.system.tier : 'Unknown'})`
+    }));
+    const content = await renderNpciTemplate("files/mapping.html", { npcs: npcsToImport, actors });
+
     return new Promise((resolve) =>
     {
-        const allActors = game.actors.filter(actor => actor.type === 'npc');
-
-        const actorOptions = `<option value="new">── Create New ──</option>
-            ${allActors.map(actor => `<option value="${actor.id}">${actor.name}  (${actor.system.class?.name || 'Unknown'})-(${actor.system.tier ? 'T' + actor.system.tier : 'Unknown'})</option>`).join('')}`;
-
-        const content = `
-            <div class="lancer-dialog-base">
-                <div class="lancer-dialog-header">
-                    <div class="lancer-dialog-title">PICK TARGET // ACTOR MAPPING</div>
-                    <div class="lancer-dialog-subtitle">Choose target actors for ${npcsToImport.length} NPC(s)</div>
-                </div>
-                <div class="mapping-list">
-                    ${npcsToImport.map((npc, index) => `
-                        <div class="mapping-item" data-index="${index}">
-                            <div class="mapping-item-header">${npc.name}</div>
-                            <div class="mapping-item-controls">
-                                <select class="target-select" data-index="${index}">
-                                    ${actorOptions}
-                                </select>
-                                <div class="keep-name-toggle" data-index="${index}">
-                                    <i class="fas fa-times"></i>
-                                    <span>Keep existing actor name</span>
-                                </div>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-            </div>
-        `;
-
-        const dialog = new Dialog({
+        const dialog = new NpciDialog({
             title: "Map Target Actors",
             content: content,
             buttons: {

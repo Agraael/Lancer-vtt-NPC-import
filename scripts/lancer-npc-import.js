@@ -13,6 +13,7 @@ import { COGNITO_SETTINGS_KEYS } from "./auth/cognito-auth.js";
 import { installV3CodeFetchPatch } from "./v3-api.js";
 import { registerTempPilotQuery } from "./pilot-import-core.js";
 import { MODULE_ID } from "./utils.js";
+import { preloadNpciTemplates, renderNpciTemplate } from "./npci-templates.js";
 
 export async function ImportActor()
 {
@@ -22,6 +23,7 @@ export const ImportNPC = ImportActor;
 
 Hooks.once('init', () =>
 {
+    preloadNpciTemplates();
     if (game.system?.id === 'lancer')
     {
         installV3CodeFetchPatch();
@@ -175,7 +177,7 @@ Hooks.once('ready', async () =>
     registerSnapshotApi();
 });
 
-Hooks.on('renderActorDirectory', (_app, htmlOrEl) =>
+Hooks.on('renderActorDirectory', async (_app, htmlOrEl) =>
 {
     if (game.system.id !== 'lancer')
         return;
@@ -185,31 +187,18 @@ Hooks.on('renderActorDirectory', (_app, htmlOrEl) =>
     if (headerActions.length === 0)
         return;
 
-    const importButton = $(`
-        <button class="import-npc-button" title="${game.user?.isGM ? "Import or export pilots and NPCs with Comp/Con, or import JSON files" : "Import or export your pilots with Comp/Con, or import JSON files"}">
-            <i class="fas fa-arrow-right-arrow-left"></i> Comp/Con Sync
-        </button>
-    `);
-    importButton.click(() =>
+    const buttons = $(await renderNpciTemplate("directory-buttons.html", { isGM: !!game.user?.isGM }));
+    buttons.filter('.import-npc-button').on('click', () =>
     {
         ImportActor();
     });
-    headerActions.append(importButton);
-    if (!game.user?.isGM)
-        return;
-
-    const refreshButton = $(`
-        <button class="refresh-actors-button" title="Refresh actor items from compendium LCPs">
-            <i class="fas fa-sync"></i> Refresh actors
-        </button>
-    `);
-    refreshButton.click(async () =>
+    buttons.filter('.refresh-actors-button').on('click', async () =>
     {
         const dialog = await RefreshItemsDialog.forAllActors();
         if (dialog)
             dialog.render(true);
     });
-    headerActions.append(refreshButton);
+    headerActions.append(buttons);
 });
 
 Hooks.on('getActorSheetHeaderButtons', (app, buttons) =>

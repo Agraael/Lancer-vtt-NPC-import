@@ -1,0 +1,24 @@
+<div class="lancer-dialog-base link-chooser">
+    <div class="lancer-dialog-header">
+        <div class="lancer-dialog-title">LINK CLOUD NPC</div>
+        <div class="lancer-dialog-subtitle">{{name}}</div>
+    </div>
+    <div class="link-candidates">{{#each candidates}}
+        <label class="link-candidate-row{{#if linked}} is-linked{{/if}}">
+            <input type="checkbox" class="link-candidate-check" data-actor-id="{{id}}" {{#if checked}}checked{{/if}}>
+            <div class="link-candidate-info">
+                <div class="link-candidate-name">{{name}} {{#if linked}}<span class="link-tag link-tag--linked">linked</span>{{/if}}</div>
+                <div class="link-candidate-meta">{{meta}}</div>
+            </div>
+        </label>
+    {{else}}<div class="link-candidate-empty">No same-name NPC actors. Use "Add another actor" to pick one.</div>{{/each}}</div>
+    <div class="link-add-row">
+        <select id="link-add-pick">
+            <option value="">-- pick another NPC actor to link --</option>
+            {{#each options}}<option value="{{id}}">{{label}}</option>{{/each}}
+        </select>
+        <button type="button" class="lancer-action-btn" id="link-add-btn">
+            <i class="fas fa-plus"></i> Add
+        </button>
+    </div>
+</div>

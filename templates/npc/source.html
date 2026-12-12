@@ -1,0 +1,37 @@
+<div class="lancer-dialog-base">
+    <div class="lancer-dialog-header">
+        <div class="lancer-dialog-title">COMP/CON SYNC // SOURCE SELECTION</div>
+        <div class="lancer-dialog-subtitle">{{#if isGM}}Pilots and NPCs{{else}}Pilots{{/if}}, JSON or Comp/Con cloud</div>
+    </div>
+    <div class="compcon-auth-row">{{#if loggedIn}}
+        <div class="compcon-auth-status compcon-auth-status--in">
+            <i class="fas fa-check-circle"></i>
+            <span>Signed in as <strong>{{email}}</strong></span>
+            <button type="button" class="compcon-auth-btn" data-action="auth">Change account</button>
+        </div>{{else}}
+        <div class="compcon-auth-status compcon-auth-status--out">
+            <i class="fas fa-sign-in-alt"></i>
+            <span>Sign in to use your Comp/Con cloud.</span>
+            <button type="button" class="compcon-auth-btn" data-action="auth">Sign in</button>
+        </div>{{/if}}</div>
+    <div class="lancer-items-grid">
+        <div class="lancer-item-card" data-action="files">
+            <div class="lancer-item-icon"><i class="fas fa-file-upload"></i></div>
+            <div class="lancer-item-content">
+                <div class="lancer-item-name">Import from JSON File(s)</div>
+                <div class="lancer-item-details">{{#if isGM}}Auto-detects pilot or NPC per file{{else}}Pilot files{{/if}}</div>
+            </div>
+        </div>
+        <div class="lancer-item-card{{#unless loggedIn}} lancer-item-card--disabled{{/unless}}" data-action="compcon" {{#unless loggedIn}}title="Sign in to use the Comp/Con cloud"{{/unless}}>
+            <div class="lancer-item-icon"><i class="mdi mdi-cloud-sync"></i></div>
+            <div class="lancer-item-content">
+                <div class="lancer-item-name">Comp/Con Cloud</div>
+                <div class="lancer-item-details">{{#if isGM}}Import or export pilots and NPCs{{else}}Import or export your pilots{{/if}}</div>
+            </div>
+        </div>
+    </div>
+    {{#if isGM}}<div class="lancer-info-box">
+        <i class="fas fa-info-circle"></i>
+        <span><strong>Note:</strong> Custom tier NPCs will have their class modified with custom stats. Choose scaling mode when importing.</span>
+    </div>{{/if}}
+</div>

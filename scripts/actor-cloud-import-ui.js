@@ -11,16 +11,12 @@ import { CompconLoginDialog } from "./auth/login-dialog.js";
 import { exportSelectedPilots, exportSelectedNPCs } from "./export/export-run.js";
 import { fetchCloudItems } from "./v3-api.js";
 import { SyncLog, LogDrawer } from "./sync-log.js";
+import { NpciDialog } from "./npci-dialog.js";
+import { renderNpciTemplateSync } from "./npci-templates.js";
 
 function _railHtml(mode)
 {
-    const cloud = `<i class="fas fa-cloud"></i> COMP/CON`;
-    const foundry = `<i class="fas fa-dice-d20"></i> FOUNDRY`;
-    const exporting = mode === "export";
-    return `
-        <span class="cc-rail-src cc-rail-${mode}">${exporting ? foundry : cloud} <b>TRUTH</b></span>
-        <span class="cc-rail-arrow"><span class="cc-rail-line"></span><i class="fas fa-chevron-right"></i></span>
-        <span class="cc-rail-dst">${exporting ? cloud : foundry} <b>UPDATED</b></span>`;
+    return renderNpciTemplateSync("cloud/rail.html", { mode, exporting: mode === "export" });
 }
 
 function _countText(pilotCount, npcCount)
@@ -40,19 +36,9 @@ async function _ensureLoggedIn()
 
 function _loadingDialog()
 {
-    const dialog = new Dialog({
+    const dialog = new NpciDialog({
         title: "Loading Comp/Con",
-        content: `
-            <div style="text-align:center; padding: 20px;">
-                <div style="font-size: 14px; font-weight: bold; letter-spacing: 2px; color: var(--la-ink);">DOWNLOADING CLOUD DATA</div>
-                <div style="margin: 15px 0;">
-                    <div style="background: #ccc; border-radius: 4px; overflow: hidden; height: 20px;">
-                        <div id="actor-load-bar" style="background: #991e2a; height: 100%; width: 0%; transition: width 0.2s;"></div>
-                    </div>
-                    <div id="actor-load-text" style="margin-top: 8px; color: var(--la-ink-dim);">Pilots 0 / ? · NPCs 0 / ?</div>
-                </div>
-            </div>
-        `,
+        content: renderNpciTemplateSync("cloud/loading.html"),
         buttons: {},
         close: () => {}
     }, {
@@ -69,8 +55,8 @@ function _loadingDialog()
         const done = state.pilots + state.npcs;
         const grandTotal = state.pilotTotal + state.npcTotal;
         const percent = grandTotal > 0 ? Math.round((done / grandTotal) * 100) : 0;
-        dialog.element.find("#actor-load-bar").css("width", percent + "%");
-        dialog.element.find("#actor-load-text").text(`Pilots ${state.pilots} / ${state.pilotTotal} · NPCs ${state.npcs} / ${state.npcTotal}`);
+        $(dialog.element).find("#actor-load-bar").css("width", percent + "%");
+        $(dialog.element).find("#actor-load-text").text(`Pilots ${state.pilots} / ${state.pilotTotal} · NPCs ${state.npcs} / ${state.npcTotal}`);
     };
     return {
         pilotProgress: (loaded, loadedTotal) =>
@@ -91,38 +77,22 @@ function _loadingDialog()
     };
 }
 
-class CloudActorImportDialog extends Dialog
+class CloudActorImportDialog extends NpciDialog
 {
     constructor(pilots, npcs, knownLids = null)
     {
         const pilotPanel = buildPilotSelectionPanel(pilots, knownLids);
         const npcPanel = buildNPCSelectionPanel(npcs, knownLids);
 
-        const content = `
-            <div class="lancer-dialog-base cloud-actor-import">
-                <div class="lancer-dialog-header cc-sync-head">
-                    <div class="cc-sync-titles">
-                        <div class="lancer-dialog-title">COMP/CON IMPORT</div>
-                        <div class="lancer-dialog-subtitle">${_countText(pilots.length, npcs.length)}</div>
-                    </div>
-                    <div class="cc-rail">${_railHtml("import")}</div>
-                </div>
-                <div class="cloud-import-tabs">
-                    <button type="button" class="cloud-import-tab active" data-tab="pilots">
-                        <i class="fas fa-user-astronaut"></i> Pilots <span class="cloud-tab-count">${pilots.length}</span>
-                    </button>
-                    ${game.user.isGM ? `<button type="button" class="cloud-import-tab" data-tab="npcs">
-                        <i class="fas fa-robot"></i> NPCs <span class="cloud-tab-count">${npcs.length}</span>
-                    </button>` : ""}
-                    <div class="cc-sync-mode">
-                        <button type="button" class="active" data-mode="import"><i class="fas fa-download"></i> Import</button>
-                        <button type="button" data-mode="export"><i class="fas fa-upload"></i> Export</button>
-                    </div>
-                </div>
-                <div class="cloud-import-tabbody" data-tab-body="pilots">${pilotPanel.html}</div>
-                <div class="cloud-import-tabbody lancer-hidden" data-tab-body="npcs">${npcPanel.html}</div>
-            </div>
-        `;
+        const content = renderNpciTemplateSync("cloud/window.html", {
+            countText: _countText(pilots.length, npcs.length),
+            rail: { mode: "import", exporting: false },
+            pilotCount: pilots.length,
+            npcCount: npcs.length,
+            isGM: game.user.isGM,
+            pilotHtml: pilotPanel.html,
+            npcHtml: npcPanel.html
+        });
 
         super({
             title: "Comp/Con Import",
@@ -155,12 +125,17 @@ class CloudActorImportDialog extends Dialog
         return super._onKeyDown(event);
     }
 
-    _getHeaderButtons()
+    async _renderFrame(options)
     {
-        return [
-            { label: "Log", class: "cc-log-toggle", icon: "fas fa-list", onclick: () => this._drawer.toggle() },
-            ...super._getHeaderButtons()
-        ];
+        const frame = await super._renderFrame(options);
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "header-control icon fa-solid fa-list cc-log-toggle";
+        toggle.dataset.tooltip = "Log";
+        toggle.setAttribute("aria-label", "Log");
+        toggle.addEventListener("click", () => this._drawer.toggle());
+        frame.querySelector(".window-header [data-action='close']")?.before(toggle);
+        return frame;
     }
 
     submit(button)
@@ -183,7 +158,7 @@ class CloudActorImportDialog extends Dialog
 
     async _runSelected()
     {
-        const pilotsTab = this.element.find(".cloud-import-tab.active").data("tab") === "pilots";
+        const pilotsTab = $(this.element).find(".cloud-import-tab.active").data("tab") === "pilots";
         const exporting = this._mode === "export";
         const panel = pilotsTab ? this._pilotPanel : this._npcPanel;
         const selected = panel.getSelected();
@@ -201,7 +176,7 @@ class CloudActorImportDialog extends Dialog
             this._showProgress(log, exporting);
         });
         this._running = true;
-        this.element.find(".cloud-actor-import").addClass("cc-locked");
+        $(this.element).find(".cloud-actor-import").addClass("cc-locked");
         this._drawer.attach(log);
         this._drawer.show();
         let results = [];
@@ -221,7 +196,7 @@ class CloudActorImportDialog extends Dialog
         {
             unsubscribe();
             this._running = false;
-            this.element?.find(".cloud-actor-import").removeClass("cc-locked");
+            $(this.element).find(".cloud-actor-import").removeClass("cc-locked");
             panel.refresh(selected, results);
             selected.forEach((item, position) =>
             {
@@ -236,17 +211,17 @@ class CloudActorImportDialog extends Dialog
     _showProgress(log, exporting)
     {
         const { done, total, percent } = log.progress;
-        this.element?.find(".dialog-button[data-button='import']")
+        $(this.element).find(".dialog-button[data-button='import']")
             .prop("disabled", true)
             .addClass("cc-running")
-            .html(`<span class="cc-fill" style="width: ${percent}%"></span><i class="fas ${exporting ? "fa-upload" : "fa-download"}"></i> ${exporting ? "Exporting" : "Importing"} ${done} / ${total}…`);
+            .html(renderNpciTemplateSync("cloud/run-button.html", { percent, icon: exporting ? "fa-upload" : "fa-download", verb: exporting ? "Exporting" : "Importing", done, total }));
     }
 
     _updateCounts()
     {
-        const html = this.element;
-        if (!html)
+        if (!this.element)
             return;
+        const html = $(this.element);
         const pilotCount = this._pilotPanel.size();
         const npcCount = this._npcPanel.size();
         html.find(".cc-sync-head .lancer-dialog-subtitle").text(_countText(pilotCount, npcCount));
@@ -254,10 +229,14 @@ class CloudActorImportDialog extends Dialog
         html.find(".cloud-import-tab[data-tab='npcs'] .cloud-tab-count").text(npcCount);
     }
 
+    async _onRender(context, options)
+    {
+        await super._onRender(context, options);
+        this.activateListeners($(this.element.querySelector(".window-content").children));
+    }
+
     activateListeners(html)
     {
-        super.activateListeners(html);
-
         const $pilotBody = html.find(".cloud-import-tabbody[data-tab-body='pilots']");
         const $npcBody = html.find(".cloud-import-tabbody[data-tab-body='npcs']");
         const $importButton = html.find(".dialog-button[data-button='import']");

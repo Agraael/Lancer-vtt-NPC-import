@@ -1,6 +1,7 @@
 import { CORS_PROXIES, WORKER_PROXY_NAME, getV3ApiBase, cdnFetch, liveCloudItems, v3AuthHeaders } from "../v3-api.js";
 import { getUserSub } from "../auth/cognito-auth.js";
 import { cloudSortKey } from "../utils.js";
+import { sha256 } from "../crypto-fallback.js";
 
 const BACKUP_ROOT = "comp-con-backups";
 
@@ -128,7 +129,7 @@ function _picker()
 
 async function _accountFolder()
 {
-    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(getUserSub() || "anonymous"));
+    const bytes = await sha256(new TextEncoder().encode(getUserSub() || "anonymous"));
     return [...new Uint8Array(bytes)].slice(0, 8).map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 

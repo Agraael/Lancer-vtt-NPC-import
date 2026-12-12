@@ -1,0 +1,23 @@
+<div class="lancer-dialog-base compcon-login-body">
+    <div class="lancer-dialog-header">
+        <div class="lancer-dialog-title">COMP/CON SIGN IN</div>
+        <div class="lancer-dialog-subtitle">{{#if loggedIn}}Signed in as <strong>{{email}}</strong>{{else}}Sign in with your Comp/Con account to browse cloud NPCs{{/if}}</div>
+    </div>
+
+    <div class="lancer-info-box">
+        <i class="fas fa-info-circle"></i>
+        <span>Lancer system v2.12 removed the built-in Comp/Con login. We talk to AWS Cognito directly. Your password is never stored, only a refresh token.</span>
+    </div>
+
+    <div class="compcon-login-fields">
+        <label class="compcon-login-field">
+            <span>Email</span>
+            <input type="email" id="compcon-email" value="{{email}}" autocomplete="username" required>
+        </label>
+        <label class="compcon-login-field">
+            <span>Password</span>
+            <input type="password" id="compcon-password" autocomplete="current-password" required>
+        </label>
+        <div id="compcon-login-error" class="compcon-login-error"></div>
+    </div>
+</div>

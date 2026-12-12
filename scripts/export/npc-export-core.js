@@ -1,5 +1,6 @@
 import { patchContext, syncEntities } from "./pilot-export-core.js";
 import { findItemByLid } from "../npc-import-core.js";
+import { randomUUID } from "../crypto-fallback.js";
 
 const STAT_MAP = [
     ["activations", "activations"], ["armor", "armor"], ["hp", "hp"], ["evasion", "evasion"],
@@ -103,7 +104,7 @@ export function buildNpcPatch(json, actor, now, missing = new Set())
             keep,
             create: source => ({
                 id: source.id,
-                instanceId: crypto.randomUUID(),
+                instanceId: randomUUID(),
                 data: {
                     id: source.id,
                     name: source.item.name,

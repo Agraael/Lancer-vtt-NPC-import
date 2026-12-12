@@ -1,0 +1,26 @@
+<div class="lancer-list-item cc-mech{{#if open}} cc-open{{/if}}" data-st="{{statusKey}}">
+    <span class="cc-stripe"></span>
+    <label class="cc-mech-pick" title="{{pickTitle}}">
+        <input type="checkbox" class="mech-checkbox" data-mech="{{index}}"{{#if checked}} checked{{/if}}{{#if disabled}} disabled{{/if}}>
+        <span>{{#if exporting}}Export{{else}}Import{{/if}}</span>
+    </label>
+    <span class="cc-art cc-mech-toggle" data-mech="{{index}}">{{#if art}}<img src="{{art}}" alt="">{{else}}<i class="cci cci-frame"></i>{{/if}}</span>
+    <div class="cc-mech-text cc-mech-toggle" data-mech="{{index}}">
+        <div class="cc-mech-name">{{name}}</div>
+        <div class="cc-mech-frame">{{{frameIcon}}}{{{frameChip}}}{{{frameMark}}}</div>
+        <div class="cc-mech-sum">{{summary}}{{#if missing}} · <span class="cc-missing-text" title="{{missingTip}}"><i class="fas fa-circle-exclamation"></i> {{missing}} not in compendium</span>{{/if}}</div>
+    </div>
+    {{#if lock}}<span class="cc-pill" data-st="lock" title="{{lockTip}}">{{lock}}</span>{{else}}<span class="cc-pill" data-st="{{statusKey}}">{{statusLabel}}</span>{{/if}}
+    <i class="fas fa-chevron-down cc-caret cc-mech-toggle" data-mech="{{index}}"></i>
+    {{#if moves}}<div class="cc-mech-note">Moves from {{moves}} to the new copy if ticked.</div>{{/if}}
+    <div class="cc-mech-fold">
+        <div class="cc-mech-clip">
+            <div class="cc-mech-body">
+                {{#if stats.length}}<div class="cc-stats">{{#each stats}}<span>{{{icon}}}<i>{{label}}</i> {{value}}</span>{{/each}}</div>{{/if}}
+                {{#if headline}}<div class="cc-mech-changes"><h5>{{headline.title}}</h5>{{{headline.table}}}</div>{{/if}}
+                {{{weapons}}}
+                {{{systems}}}
+            </div>
+        </div>
+    </div>
+</div>

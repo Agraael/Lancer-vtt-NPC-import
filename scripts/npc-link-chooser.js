@@ -1,25 +1,14 @@
 // Per-NPC link chooser dialog: shown when Link Actors has more than one
 // same-name candidate, or when the user opts in to picking explicitly.
 
-function _esc(value)
-{
-    return foundry.utils.escapeHTML?.(String(value ?? "")) ?? String(value ?? "");
-}
+import { NpciDialog } from "./npci-dialog.js";
+import { renderNpciTemplateSync } from "./npci-templates.js";
 
-function _candidateRow(actor, checked, isLinkedAlready)
+function _candidate(actor, checked, isLinkedAlready)
 {
     const folder = actor.folder?.name ? `Folder: ${actor.folder.name}` : "(no folder)";
     const lid = actor.system?.lid ? ` · lid: ${actor.system.lid}` : "";
-    const tag = isLinkedAlready ? `<span class="link-tag link-tag--linked">linked</span>` : "";
-    return `
-        <label class="link-candidate-row${isLinkedAlready ? " is-linked" : ""}">
-            <input type="checkbox" class="link-candidate-check" data-actor-id="${actor.id}" ${checked ? "checked" : ""}>
-            <div class="link-candidate-info">
-                <div class="link-candidate-name">${_esc(actor.name)} ${tag}</div>
-                <div class="link-candidate-meta">${_esc(folder)}${_esc(lid)}</div>
-            </div>
-        </label>
-    `;
+    return { id: actor.id, name: actor.name, checked, linked: isLinkedAlready, meta: `${folder}${lid}` };
 }
 
 export async function showLinkChooser(cloudNpc, alreadyLinked = [])
@@ -41,34 +30,18 @@ export async function showLinkChooser(cloudNpc, alreadyLinked = [])
         function content()
         {
             const candidates = [...candidateIds].map(id => game.actors.get(id)).filter(Boolean);
-            const rows = candidates.length
-                ? candidates.map(actor => _candidateRow(actor, checkedIds.has(actor.id), initialLinkedIds.has(actor.id))).join("")
-                : `<div class="link-candidate-empty">No same-name NPC actors. Use "Add another actor" to pick one.</div>`;
-            return `
-                <div class="lancer-dialog-base link-chooser">
-                    <div class="lancer-dialog-header">
-                        <div class="lancer-dialog-title">LINK CLOUD NPC</div>
-                        <div class="lancer-dialog-subtitle">${_esc(cloudNpc.json?.name || cloudNpc.name)}</div>
-                    </div>
-                    <div class="link-candidates">${rows}</div>
-                    <div class="link-add-row">
-                        <select id="link-add-pick">
-                            <option value="">-- pick another NPC actor to link --</option>
-                            ${game.actors
-        .filter(actor => actor.type === "npc" && !candidateIds.has(actor.id))
-        .sort((actorA, actorB) => actorA.name.localeCompare(actorB.name))
-        .map(actor => `<option value="${actor.id}">${_esc(actor.name)}${actor.folder?.name ? ` (${_esc(actor.folder.name)})` : ""}</option>`)
-        .join("")}
-                        </select>
-                        <button type="button" class="lancer-action-btn" id="link-add-btn">
-                            <i class="fas fa-plus"></i> Add
-                        </button>
-                    </div>
-                </div>
-            `;
+            const options = game.actors
+                .filter(actor => actor.type === "npc" && !candidateIds.has(actor.id))
+                .sort((actorA, actorB) => actorA.name.localeCompare(actorB.name))
+                .map(actor => ({ id: actor.id, label: `${actor.name}${actor.folder?.name ? ` (${actor.folder.name})` : ""}` }));
+            return renderNpciTemplateSync("link-chooser.html", {
+                name: cloudNpc.json?.name || cloudNpc.name,
+                candidates: candidates.map(actor => _candidate(actor, checkedIds.has(actor.id), initialLinkedIds.has(actor.id))),
+                options
+            });
         }
 
-        const dialog = new Dialog({
+        const dialog = new NpciDialog({
             title: "Link Cloud NPC",
             content: content(),
             buttons: {
@@ -111,6 +84,7 @@ export async function showLinkChooser(cloudNpc, alreadyLinked = [])
                 }
             },
             default: "link",
+            render: () => wireAdd(),
             close: () => resolve({ toLink: [], toUnlink: [] })
         }, {
             width: 520,
@@ -122,9 +96,9 @@ export async function showLinkChooser(cloudNpc, alreadyLinked = [])
         dialog.render(true);
         const wireAdd = () =>
         {
-            const $root = dialog.element;
-            if (!$root)
+            if (!dialog.element)
                 return;
+            const $root = $(dialog.element);
             $root.find("#link-add-btn").off("click").on("click", () =>
             {
                 const id = String($root.find("#link-add-pick").val() || "");
@@ -146,8 +120,6 @@ export async function showLinkChooser(cloudNpc, alreadyLinked = [])
                 wireAdd();
             });
         };
-        Hooks.once("renderDialog", () => wireAdd());
-        setTimeout(wireAdd, 50);
     });
 }
 
